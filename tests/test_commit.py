@@ -73,19 +73,19 @@ def test_references():
 
 
 @pytest.mark.parametrize(
-    "message, level, scope",
+    "message, level",
     [
-        ("feat(x): y", Level.FEATURE, "x"),
-        ("fix(x): y", Level.PATCH, "x"),
-        ("docs: y", Level.PATCH, "docs"),
-        ("chore(x): y", Level.BENIGN, "x"),
-        ("chore(x)!: y", Level.BREAKING, "x"),
+        ("feat(x): y", Level.FEATURE),
+        ("fix(x): y", Level.PATCH),
+        ("docs(x): y", Level.PATCH),
+        ("chore(x): y", Level.BENIGN),
+        ("chore(x)!: y", Level.BREAKING),
     ],
 )
-def test_level_from_commit(message, level, scope):
+def test_level_from_commit(message, level):
     result = parse(message)
     assert result is not None
-    assert commit._level_from_commit(result) == (level, scope)
+    assert commit._level_from_commit(result) == level
 
 
 @pytest.mark.parametrize(
