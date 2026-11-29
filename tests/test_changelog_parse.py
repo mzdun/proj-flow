@@ -35,7 +35,7 @@ def test_parse_log_groups_by_type():
         (H(3), "feat(api): second feature"),
     )
     assert summaries(changes) == {
-        "feat": ["first feature", "second feature"],
+        "feat": ["second feature", "first feature"],
         "fix": ["a fix"],
     }
     assert changes["fix"][0].scope == "io"
@@ -107,11 +107,21 @@ def test_parse_log_breaking_visible_type_stays_in_its_section():
     assert level == Level.BREAKING
 
 
-def test_parse_log_docs_become_fixes():
-    changes, level = parse((H(1), "docs: explain the thing"))
-    assert summaries(changes) == {"fix": ["explain the thing"]}
-    assert changes["fix"][0].scope == "docs"
+def test_parse_log_docs_have_own_section():
+    changes, level = parse((H(1), "docs(api): explain the thing"))
+    assert summaries(changes) == {"docs": ["explain the thing"]}
+    assert changes["docs"][0].scope == "api"
     assert level == Level.PATCH
+
+
+def test_parse_log_lists_oldest_first():
+    # git log lists the newest commit first
+    changes, _ = parse(
+        (H(3), "fix: third"),
+        (H(2), "fix: second"),
+        (H(1), "fix: first"),
+    )
+    assert summaries(changes) == {"fix": ["first", "second", "third"]}
 
 
 @pytest.mark.parametrize(

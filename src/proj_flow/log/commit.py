@@ -94,14 +94,15 @@ TYPES = [
     Section(BREAKING_CHANGE, "Breaking"),
     Section("feat", "New Features"),
     Section("fix", "Bug Fixes"),
+    Section("docs", "Documentation"),
 ]
 
 #: Commit types, which are always visible in the changelog.
 KNOWN_TYPES = [section.key for section in TYPES]
 
-#: Commit types counted as other types. The original type becomes the scope of
-#: the change, e.g. ``docs: ...`` is listed as a ``fix(docs): ...``.
-TYPE_FIX = {"docs": "fix"}
+#: Version bump caused by a commit type. Types missing here do not bump the
+#: version, unless the change is breaking.
+TYPE_LEVELS = {"feat": Level.FEATURE, "fix": Level.PATCH, "docs": Level.PATCH}
 
 #: Headers of the remaining changelog sections, visible with ``--all`` or
 #: ``--with``. Types missing here use the type name as the header.
@@ -247,19 +248,10 @@ def _get_commit(hash: str, short_hash: str, message: str) -> Optional[Commit]:
     )
 
 
-def _level_from_commit(commit: Commit) -> tuple[Level, str]:
+def _level_from_commit(commit: Commit) -> Level:
     if commit.link.is_breaking:
-        return (Level.BREAKING, commit.link.scope)
-    try:
-        currentType = TYPE_FIX[commit.type]
-        currentScope = commit.type
-    except KeyError:
-        currentType = commit.type
-        currentScope = commit.link.scope
-    currentLevel = {"feat": Level.FEATURE, "fix": Level.PATCH}.get(
-        currentType, Level.BENIGN
-    )
-    return (currentLevel, currentScope)
+        return Level.BREAKING
+    return TYPE_LEVELS.get(commit.type, Level.BENIGN)
 
 
 def _sem_ver(tag: str):
@@ -616,7 +608,9 @@ class Git:
         changes: ChangeLog = {}
         level = Level.BENIGN
 
-        for commit in commitLog:
+        # git log lists the newest commits first, the changelog lists them in
+        # the order they were made
+        for commit in reversed(commitLog):
             link = commit.link
 
             # Hide even from --all
@@ -625,10 +619,10 @@ class Git:
             if "(no-log)" in link.summary:
                 continue
 
-            current_level, current_scope = _level_from_commit(commit)
+            current_level = _level_from_commit(commit)
             if current_level.value > level.value:
                 level = current_level
-            current_type = TYPE_FIX.get(commit.type, commit.type)
+            current_type = commit.type
             hidden = (
                 current_type not in KNOWN_TYPES and current_type not in setup.with_types
             )
@@ -638,7 +632,7 @@ class Git:
             if hidden and link.is_breaking:
                 current_type = BREAKING_CHANGE
 
-            current_scope = setup.scope_fix.get(current_scope, current_scope)
+            current_scope = setup.scope_fix.get(link.scope, link.scope)
             if current_type not in changes:
                 changes[current_type] = []
             changes[current_type].append(

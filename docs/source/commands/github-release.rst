@@ -22,8 +22,8 @@ and push it all to GitHub.
 
 ``--all``
    *(optional)* Take all Conventional Commits. Normally, only ``feat:``, ``fix:``
-   and ``docs:`` (upgraded to ``fix(docs):``) are taken into changelog. With this
-   flags everything with recognized structure is used to populate the changelog.
+   and ``docs:`` are taken into changelog. With this flags everything with
+   recognized structure is used to populate the changelog.
 
 ``--force level``
    *(optional)* Ignore the version change calculated from changelog and
