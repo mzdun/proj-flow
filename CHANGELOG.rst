@@ -4,6 +4,14 @@ Changelog
 
 All notable changes to this project will be documented in this file.
 
+`0.38.3 <https://github.com/mzdun/proj-flow/compare/v0.38.2...v0.38.3>`_ (2026-11-29)
+=====================================================================================
+
+Bug Fixes
+---------
+
+- **log**: list docs in own section and commits oldest first (`4de318e <https://github.com/mzdun/proj-flow/commit/4de318e83d2f879d07ce26c936d0d5b995cfc490>`_)
+
 `0.38.2 <https://github.com/mzdun/proj-flow/compare/v0.38.1...v0.38.2>`_ (2026-11-25)
 =====================================================================================
 
