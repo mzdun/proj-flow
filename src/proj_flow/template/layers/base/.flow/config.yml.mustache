@@ -2,6 +2,9 @@ entry:
   config: [Conan, CMake]
   build: [Build]
   test: [Build, Test]
+{{#with.cmake}}
+  icons: [Icons]
+{{/with.cmake}}
   verify:
     - Build
     - Test
@@ -30,6 +33,24 @@ postproc:
 {{/with.sanitizer.named}}
 
 {{/with.sanitizer.any}}
+{{#with.cmake}}
+cmake:
+  vars:
+    {{NAME_PREFIX}}_COVERAGE: "?config:coverage"
+{{#with.sanitizer.address}}
+    {{NAME_PREFIX}}_SANITIZE: "?config:sanitizer{{#with.sanitizer.named}}=address{{/with.sanitizer.named}}"
+{{/with.sanitizer.address}}
+{{#with.sanitizer.thread}}
+    {{NAME_PREFIX}}_SANITIZE_THREAD: "?config:sanitizer{{#with.sanitizer.named}}=thread{{/with.sanitizer.named}}"
+{{/with.sanitizer.thread}}
+    {{NAME_PREFIX}}_CUTDOWN_OS: "?runtime:cutdown_os"
+    # Treats warnings as errors (/WX, -Werror). Not a matrix key, so it is
+    # always OFF, unless added to the configs with -E, as in
+    #   ./flow run -E w-error=on
+    # ("true", "yes", "1" and "with-w-error" also work).
+    {{NAME_PREFIX}}_W_ERROR: "?config:w-error"
+
+{{/with.cmake}}
 shortcuts:
 {{#with.sanitizer.any}}
   dbg: { build_type: Debug, sanitizer: false }
