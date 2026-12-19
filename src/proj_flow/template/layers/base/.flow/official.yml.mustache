@@ -1,0 +1,10 @@
+exclude:
+  - compiler: clang
+  - build_type: Debug
+{{#with.sanitizer.flag}}
+  - sanitizer: true
+{{/with.sanitizer.flag}}
+{{#with.sanitizer.named}}
+  - sanitizer: address
+  - sanitizer: thread
+{{/with.sanitizer.named}}

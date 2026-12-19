@@ -5,6 +5,6 @@
 The **proj_flow.project.cplusplus** registers a ``"C++"`` projects support.
 """
 
-from proj_flow.project.cplusplus import cmake_context, conan_context
+from proj_flow.project.cplusplus import cmake_context, conan_context, sanitizer_context
 
-__all__ = ["cmake_context", "conan_context"]
+__all__ = ["cmake_context", "conan_context", "sanitizer_context"]

@@ -145,7 +145,7 @@ def _extras(extra: List[str]):
 def _expand_one(config: dict, github_os: str, os_in_name: str):
     os_ver = github_os.split("-")[1]
     build_name = f"{config['build_type']} with {config['compiler']} on {os_in_name}"
-    sanitizer = config["sanitizer"]
+    sanitizer = config.get("sanitizer")
     if sanitizer is True:
         build_name += " (and sanitizer)"
     elif sanitizer:

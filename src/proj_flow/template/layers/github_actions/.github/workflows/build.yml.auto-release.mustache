@@ -65,9 +65,9 @@ jobs:
 
     env:
       BUILD_TYPE: ${{ matrix.build_type }}
-      FLOW_COMMAND: python ./.flow/flow.py run -D os=${{ matrix.os }} build_type=${{ matrix.build_type }} compiler=${{ matrix.compiler }} sanitizer=${{ matrix.sanitizer }}
+      FLOW_COMMAND: python ./.flow/flow.py run -D os=${{ matrix.os }} build_type=${{ matrix.build_type }} compiler=${{ matrix.compiler }}<%#with.sanitizer.any%> sanitizer=${{ matrix.sanitizer }}<%/with.sanitizer.any%>
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      ARTIFACT_SUFFIX: ${{ matrix.github_os }}-${{ matrix.build_type }}-${{ matrix.compiler }}${{ matrix.sanitizer && '-sanitize' || '' }}
+      ARTIFACT_SUFFIX: ${{ matrix.github_os }}-${{ matrix.build_type }}-${{ matrix.compiler }}<%#with.sanitizer.flag%>${{ matrix.sanitizer && '-sanitize' || '' }}<%/with.sanitizer.flag%><%#with.sanitizer.named%>${{ matrix.sanitizer && format('-{0}-sanitize', matrix.sanitizer) || '' }}<%/with.sanitizer.named%>
       CONAN_CACHE: ${{ matrix.github_os }}-${{ matrix.build_type }}-${{ matrix.compiler }}
       RELEASE: ${{needs.M.outputs.release}}
       REFERENCE: ${{needs.M.outputs.reference}}
