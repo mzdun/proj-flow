@@ -4,6 +4,20 @@ Changelog
 
 All notable changes to this project will be documented in this file.
 
+`0.39.0 <https://github.com/mzdun/proj-flow/compare/v0.38.3...v0.39.0>`_ (2026-12-19)
+=====================================================================================
+
+New Features
+------------
+
+- **init**: select sanitizers with switches (`469d917 <https://github.com/mzdun/proj-flow/commit/469d9170b6f3e3f678f1fb3248ec42d5cd59dfa5>`_)
+
+Bug Fixes
+---------
+
+- **bootstrap**: keep the venv on GITHUB_PATH, not PATH in GITHUB_ENV (`a9141dc <https://github.com/mzdun/proj-flow/commit/a9141dc73b2b93f3c054960073eb6dfb37bf78ea>`_)
+- **template**: backport bootstrap fixes from live flow.py (`138aa79 <https://github.com/mzdun/proj-flow/commit/138aa7903332aa1d3292e2d97e6efaa1bdced9b0>`_)
+
 `0.38.3 <https://github.com/mzdun/proj-flow/compare/v0.38.2...v0.38.3>`_ (2026-11-29)
 =====================================================================================
 
