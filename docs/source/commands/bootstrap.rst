@@ -9,7 +9,7 @@ Synopsis
 .. code-block::
 
    $ ./flow bootstrap [--no-venv]
-   $ GITHUB_ENV=<file path> ./flow bootstrap
+   $ GITHUB_PATH=<file path> GITHUB_ENV=<file path> ./flow bootstrap
 
 Description
 -----------
@@ -19,10 +19,14 @@ it is the simplest way to finish ``proj-flow`` bootstrapping, where the helper
 creates a virtual environment as needed and installs a compatible version of
 the package.
 
-In case a ``$GITHUB_ENV`` environment variable is defined, when this command is
-ran, the current value of ``$PATH`` environment variable is stored in file
-pointed to by the ``$GITHUB_ENV`` variable. As a result, each step in current
-GitHub workflow job will have current virtual environment activated as well.
+In case a ``$GITHUB_PATH`` environment variable is defined, when this command
+is ran, the ``bin`` (or ``Scripts``) directory of the current virtual
+environment is added to the file pointed to by it. Likewise, ``$VIRTUAL_ENV``,
+``$Python_ROOT_DIR`` and ``$Python3_ROOT_DIR``, as set by the helper, are
+stored in the file pointed to by ``$GITHUB_ENV``. As a result, each step in
+current GitHub workflow job will have current virtual environment activated as
+well. The ``$PATH`` itself is not stored in ``$GITHUB_ENV``, so the steps
+running after the bootstrap may still add their own directories to it.
 
 Both those features are used by ``.github/workflows/build.yml`` file generated
 by :ref:`command-init` in ``build`` job, so that all :ref:`command-run`

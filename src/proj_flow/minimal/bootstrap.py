@@ -28,11 +28,7 @@ def main(
 ):
     """Finish bootstrapping on behalf of flow.py"""
 
-    GITHUB_ENV = os.environ.get("GITHUB_ENV")
-    if GITHUB_ENV is not None:
-        with open(GITHUB_ENV, "a", encoding="UTF-8") as github_env:
-            PATH = os.environ["PATH"]
-            print(f"PATH={PATH}", file=github_env)
+    export_to_github()
 
     rt.message("Flow is now ready", level=env.Msg.ALWAYS)
 
@@ -45,6 +41,32 @@ def main(
     packages.add("proj_flow")
 
     print_versions(rt, packages)
+
+
+#: Variables set by ``export_venv()`` in ``.flow/flow.py``.
+VENV_VARIABLES = ["VIRTUAL_ENV", "Python_ROOT_DIR", "Python3_ROOT_DIR"]
+
+
+def export_to_github():
+    """
+    Keep the virtual environment for the later steps of a GitHub job: add
+    its ``bin`` (or ``Scripts``) directory to ``GITHUB_PATH`` and its
+    variables to ``GITHUB_ENV``. The ``PATH`` itself is not written to
+    ``GITHUB_ENV``, as it would hide anything later steps add to
+    ``GITHUB_PATH``. Does nothing outside of GitHub Actions.
+    """
+    github_path = os.environ.get("GITHUB_PATH")
+    if github_path is not None:
+        with open(github_path, "a", encoding="UTF-8") as out:
+            print(os.path.dirname(sys.executable), file=out)
+
+    github_env = os.environ.get("GITHUB_ENV")
+    if github_env is not None:
+        with open(github_env, "a", encoding="UTF-8") as out:
+            for name in VENV_VARIABLES:
+                value = os.environ.get(name)
+                if value is not None:
+                    print(f"{name}={value}", file=out)
 
 
 def get_versions() -> dict[str, str]:
