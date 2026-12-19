@@ -113,3 +113,75 @@ RT = SimpleNamespace(cutdown_os=True, missing=None)
 def test_cmake_value(reference, sanitizer, expected):
     config = env.Config({"sanitizer": sanitizer}, ["sanitizer"])
     assert cmake_value(reference, config, RT) == expected  # type: ignore[arg-type]
+
+
+def test_build_name_without_sanitizer_key():
+    config = {"build_type": "Debug", "compiler": "gcc", "os": "ubuntu"}
+    expanded = configs._expand_one(config, "ubuntu-24.04", "ubuntu-24.04")
+    assert expanded["build_name"] == "Debug with gcc on ubuntu-24.04"
+
+
+SWITCHES = [
+    # address, thread, matrix sanitizer values, matrix keys left
+    (True, False, [True, False]),
+    (False, True, [True, False]),
+    (True, True, ["address", "thread", False]),
+    (False, False, None),
+]
+
+
+def _switch_context(address: bool, thread: bool):
+    from proj_flow.api import ctx
+    from proj_flow.project.cplusplus import sanitizer_context  # noqa: F401
+
+    settings: ctx.SettingsType = {
+        "with.sanitizer.address": address,
+        "with.sanitizer.thread": thread,
+    }
+    for setting in ctx.hidden:
+        if setting.json_key.startswith("with.sanitizer."):
+            settings[setting.json_key] = setting.calc_value(settings)
+    return settings
+
+
+@pytest.mark.parametrize("address, thread, values", SWITCHES)
+def test_switches(address, thread, values):
+    settings = _switch_context(address, thread)
+    assert settings["with.sanitizer.any"] == (values is not None)
+    assert settings["with.sanitizer.named"] == (address and thread)
+    assert settings["with.sanitizer.flag"] == (values == [True, False])
+
+
+@pytest.mark.parametrize("address, thread, values", SWITCHES)
+def test_template_matrix(address, thread, values, tmp_path):
+    from pathlib import Path
+
+    import chevron
+
+    import proj_flow
+    from proj_flow.project.interact import _split_keys
+
+    template = (
+        Path(proj_flow.__file__).parent
+        / "template/layers/base/.flow/matrix.yml.mustache"
+    ).read_text(encoding="UTF-8")
+    path = tmp_path / "matrix.yml"
+    rendered = chevron.render(template, _split_keys(_switch_context(address, thread)))
+    path.write_text(rendered, encoding="UTF-8")
+
+    loaded, keys = matrix.load_matrix(str(path))
+    if values is None:
+        assert "sanitizer" not in keys
+        assert all("sanitizer" not in conf for conf in loaded)
+        return
+
+    found = {conf["sanitizer"] for conf in loaded}
+    assert found == set(values)
+    sanitized = [conf for conf in loaded if conf["sanitizer"]]
+    assert all(conf["build_type"] == "Debug" for conf in sanitized)
+    if thread:
+        thread_value = "thread" if address else True
+        assert not any(
+            conf["os"] == "windows" and conf["sanitizer"] == thread_value
+            for conf in loaded
+        )

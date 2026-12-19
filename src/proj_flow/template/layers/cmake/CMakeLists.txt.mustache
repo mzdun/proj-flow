@@ -17,8 +17,19 @@ endif()
 
 set({{NAME_PREFIX}}_TESTING {{#with.conan}}ON{{/with.conan}}{{^with.conan}}OFF{{/with.conan}} CACHE BOOL "Compile and/or run self-tests")
 set({{NAME_PREFIX}}_INSTALL ON CACHE BOOL "Install the {{#cmake.application}}application{{/cmake.application}}{{#cmake.library}}library{{/cmake.library}}")
-set({{NAME_PREFIX}}_SANITIZE OFF CACHE BOOL "Compile with sanitizers enabled")
+{{#with.sanitizer.address}}
+set({{NAME_PREFIX}}_SANITIZE OFF CACHE BOOL "Compile with address and undefined behavior sanitizers enabled")
+{{/with.sanitizer.address}}
+{{#with.sanitizer.thread}}
+set({{NAME_PREFIX}}_SANITIZE_THREAD OFF CACHE BOOL "Compile with thread sanitizer enabled")
+{{/with.sanitizer.thread}}
 set({{NAME_PREFIX}}_W_ERROR OFF CACHE BOOL "Compile with warnings turned to errors")
+{{#with.sanitizer.named}}
+
+if ({{NAME_PREFIX}}_SANITIZE AND {{NAME_PREFIX}}_SANITIZE_THREAD)
+  message(FATAL_ERROR "Address and thread sanitizers cannot be used together")
+endif()
+{{/with.sanitizer.named}}
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -49,9 +60,16 @@ if ({{NAME_PREFIX}}_TESTING)
 
   set(TEST_REPORT_DIR "${PROJECT_BINARY_DIR}/test-results")
   set(TEST_SANITIZER_TAG "")
+{{#with.sanitizer.address}}
   if ({{NAME_PREFIX}}_SANITIZE)
-    set(TEST_SANITIZER_TAG "-sanitizer")
+    set(TEST_SANITIZER_TAG "{{#with.sanitizer.named}}-asan{{/with.sanitizer.named}}{{^with.sanitizer.named}}-sanitizer{{/with.sanitizer.named}}")
   endif()
+{{/with.sanitizer.address}}
+{{#with.sanitizer.thread}}
+  if ({{NAME_PREFIX}}_SANITIZE_THREAD)
+    set(TEST_SANITIZER_TAG "{{#with.sanitizer.named}}-tsan{{/with.sanitizer.named}}{{^with.sanitizer.named}}-sanitizer{{/with.sanitizer.named}}")
+  endif()
+{{/with.sanitizer.thread}}
   set(TEST_REPORT_FILE "${CMAKE_SYSTEM_NAME}-${CMAKE_CXX_COMPILER_ID}-${CMAKE_BUILD_TYPE}${TEST_SANITIZER_TAG}.xml")
 endif()
 

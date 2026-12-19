@@ -39,14 +39,20 @@ On Windows use `flow` (or `flow.cmd`) instead of `./flow`.
 ./flow build --dbg         # build Debug
 ./flow test --dbg          # build and run tests, Debug
 ./flow test --both         # same, for Debug and Release
-./flow test --sane         # Debug with sanitizers
+{{#with.sanitizer.flag}}
+./flow test --sane         # Debug with {{#with.sanitizer.address}}address and UB sanitizers{{/with.sanitizer.address}}{{#with.sanitizer.thread}}thread sanitizer{{/with.sanitizer.thread}}
+{{/with.sanitizer.flag}}
+{{#with.sanitizer.named}}
+./flow test --sane         # Debug with address and UB sanitizers
+./flow test --tsan         # Debug with thread sanitizer (not on MSVC)
+{{/with.sanitizer.named}}
 ./flow verify --rel        # build, test, sign, pack and install-check, Release
 ./flow run -s Build,Test -D build_type=Debug compiler=clang
 ./flow run --dry-run --dbg # print what would run, do nothing
 ```
 
 - `config`, `build`, `test` and `verify` are aliases defined in `entry` of `.flow/config.yml`; each runs a fixed list of steps.
-- `-D key=value` filters the build matrix in `.flow/matrix.yml` (keys: `compiler`, `build_type`, `sanitizer`, `os`). `--dbg`, `--rel`, `--both` and `--sane` are shortcuts for common `-D` sets.
+- `-D key=value` filters the build matrix in `.flow/matrix.yml` (keys: `compiler`, `build_type`, {{#with.sanitizer.any}}`sanitizer`, {{/with.sanitizer.any}}`os`).{{#with.sanitizer.named}} `sanitizer` is `address`, `thread` or `off`.{{/with.sanitizer.named}} `--dbg`, `--rel`{{^with.sanitizer.any}} and `--both`{{/with.sanitizer.any}}{{#with.sanitizer.flag}}, `--both` and `--sane`{{/with.sanitizer.flag}}{{#with.sanitizer.named}}, `--both`, `--sane` and `--tsan`{{/with.sanitizer.named}} are shortcuts for common `-D` sets.
 - `-E w-error=on` turns warnings into errors.
 - `--official` limits the matrix to the release builds listed in `.flow/official.yml`.
 
@@ -57,7 +63,7 @@ Build trees go to `build/debug` and `build/release`. Test reports (JUnit XML) ar
 - `.flow/`
   - `flow.py` bootstraps the project: pins proj-flow to {{__flow_version__}} and installs it into `.venv/`
   - `config.yml` lists extensions, run aliases (`entry`), compiler names{{#with.cmake}}, CMake variables{{/with.cmake}} and shortcuts
-  - `matrix.yml` is the build matrix: compiler x build_type x sanitizer x os
+  - `matrix.yml` is the build matrix: compiler x build_type x {{#with.sanitizer.any}}sanitizer x {{/with.sanitizer.any}}os
   - `official.yml` filters the matrix down to release builds (`--official`)
 {{#with.cmake}}
   - `cmake/` holds CMake modules; `common.cmake` has `add_project_test()` and `add_win32_icon()`

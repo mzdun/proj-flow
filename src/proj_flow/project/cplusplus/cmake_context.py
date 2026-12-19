@@ -21,7 +21,12 @@ config_json_mustache = """
 cmake:
   vars:
     {{NAME_PREFIX}}_COVERAGE: "?config:coverage"
-    {{NAME_PREFIX}}_SANITIZE: "?config:sanitizer"
+{{#with.sanitizer.address}}
+    {{NAME_PREFIX}}_SANITIZE: "?config:sanitizer{{#with.sanitizer.named}}=address{{/with.sanitizer.named}}"
+{{/with.sanitizer.address}}
+{{#with.sanitizer.thread}}
+    {{NAME_PREFIX}}_SANITIZE_THREAD: "?config:sanitizer{{#with.sanitizer.named}}=thread{{/with.sanitizer.named}}"
+{{/with.sanitizer.thread}}
     {{NAME_PREFIX}}_CUTDOWN_OS: "?runtime:cutdown_os"
     # Treats warnings as errors (/WX, -Werror). Not a matrix key, so it is
     # always OFF, unless added to the configs with -E, as in

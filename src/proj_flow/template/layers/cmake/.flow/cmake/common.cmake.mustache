@@ -55,6 +55,7 @@ if (MSVC)
     /w14906
     /w14928
     /w14946)
+{{#with.sanitizer.address}}
   if ({{NAME_PREFIX}}_SANITIZE)
     list(APPEND {{NAME_PREFIX}}_ADDITIONAL_COMPILE_FLAGS
       /fsanitize=address
@@ -62,6 +63,12 @@ if (MSVC)
       /D_DISABLE_STRING_ANNOTATION
     )
   endif()
+{{/with.sanitizer.address}}
+{{#with.sanitizer.thread}}
+  if ({{NAME_PREFIX}}_SANITIZE_THREAD)
+    message(FATAL_ERROR "MSVC has no thread sanitizer")
+  endif()
+{{/with.sanitizer.thread}}
   if ({{NAME_PREFIX}}_W_ERROR)
     list(APPEND {{NAME_PREFIX}}_ADDITIONAL_COMPILE_FLAGS /WX)
   endif()
@@ -97,6 +104,7 @@ else()
       -Wuseless-cast
     )
   endif()
+{{#with.sanitizer.address}}
   if ({{NAME_PREFIX}}_SANITIZE)
     list(APPEND {{NAME_PREFIX}}_ADDITIONAL_COMPILE_FLAGS
       -fsanitize=address
@@ -107,6 +115,13 @@ else()
       -fsanitize=undefined
     )
   endif()
+{{/with.sanitizer.address}}
+{{#with.sanitizer.thread}}
+  if ({{NAME_PREFIX}}_SANITIZE_THREAD)
+    list(APPEND {{NAME_PREFIX}}_ADDITIONAL_COMPILE_FLAGS -fsanitize=thread)
+    list(APPEND {{NAME_PREFIX}}_ADDITIONAL_LINK_FLAGS -fsanitize=thread)
+  endif()
+{{/with.sanitizer.thread}}
   if ({{NAME_PREFIX}}_W_ERROR)
     list(APPEND {{NAME_PREFIX}}_ADDITIONAL_COMPILE_FLAGS -Werror)
   endif()

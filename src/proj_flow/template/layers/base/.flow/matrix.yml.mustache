@@ -1,14 +1,31 @@
 matrix:
   compiler: [ gcc, clang, msvc ]
   build_type: [ Release, Debug ]
+{{#with.sanitizer.flag}}
   sanitizer: [ true, false ]
+{{/with.sanitizer.flag}}
+{{#with.sanitizer.named}}
+  sanitizer: [ address, thread, off ]
+{{/with.sanitizer.named}}
   os: [ ubuntu, windows ]
 
 exclude:
   - { os: windows, compiler: clang }
   - { os: windows, compiler: gcc }
   - { os: ubuntu, compiler: msvc }
+{{#with.sanitizer.flag}}
   - { build_type: Release, sanitizer: true }
+{{/with.sanitizer.flag}}
+{{^with.sanitizer.address}}
+{{#with.sanitizer.thread}}
+  - { os: windows, sanitizer: true }
+{{/with.sanitizer.thread}}
+{{/with.sanitizer.address}}
+{{#with.sanitizer.named}}
+  - { build_type: Release, sanitizer: address }
+  - { build_type: Release, sanitizer: thread }
+  - { os: windows, sanitizer: thread }
+{{/with.sanitizer.named}}
 
 include:
   - build_type: Debug
@@ -52,4 +69,6 @@ include:
 
   - os: ubuntu
     build_type: Release
+{{#with.sanitizer.any}}
     sanitizer: false
+{{/with.sanitizer.any}}

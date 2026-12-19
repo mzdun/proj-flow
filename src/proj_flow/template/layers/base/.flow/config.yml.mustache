@@ -1,0 +1,50 @@
+entry:
+  config: [Conan, CMake]
+  build: [Build]
+  test: [Build, Test]
+  verify:
+    - Build
+    - Test
+    - Sign
+    - Pack
+    - SignPackages
+    - Store
+    - BinInst
+    - DevInst
+
+compiler:
+  names:
+    clang: [clang, clang++]
+    gcc: [gcc, g++]
+  os-default: { ubuntu: gcc, windows: msvc }
+
+{{#with.sanitizer.any}}
+postproc:
+  exclude:
+{{#with.sanitizer.flag}}
+    - { github_os: ubuntu-24.04, sanitizer: true }
+{{/with.sanitizer.flag}}
+{{#with.sanitizer.named}}
+    - { github_os: ubuntu-24.04, sanitizer: address }
+    - { github_os: ubuntu-24.04, sanitizer: thread }
+{{/with.sanitizer.named}}
+
+{{/with.sanitizer.any}}
+shortcuts:
+{{#with.sanitizer.any}}
+  dbg: { build_type: Debug, sanitizer: false }
+  rel: { build_type: Release, sanitizer: false }
+  both: { build_type: [Debug, Release], sanitizer: false }
+{{/with.sanitizer.any}}
+{{^with.sanitizer.any}}
+  dbg: { build_type: Debug }
+  rel: { build_type: Release }
+  both: { build_type: [Debug, Release] }
+{{/with.sanitizer.any}}
+{{#with.sanitizer.flag}}
+  sane: { build_type: Debug, sanitizer: true }
+{{/with.sanitizer.flag}}
+{{#with.sanitizer.named}}
+  sane: { build_type: Debug, sanitizer: address }
+  tsan: { build_type: Debug, sanitizer: thread }
+{{/with.sanitizer.named}}
