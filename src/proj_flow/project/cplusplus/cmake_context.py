@@ -6,54 +6,12 @@ The **proj_flow.project.cplusplus.cmake_context** provides CMake-specific
 initialization context.
 """
 
-import re
 import uuid
-
-import chevron
 
 from proj_flow import api, project
 from proj_flow.base.__cmake_version__ import CMAKE_VERSION
 from proj_flow.project import data
 from proj_flow.project.cplusplus import project
-
-config_json_mustache = """
-{{#with.cmake}}
-cmake:
-  vars:
-    {{NAME_PREFIX}}_COVERAGE: "?config:coverage"
-{{#with.sanitizer.address}}
-    {{NAME_PREFIX}}_SANITIZE: "?config:sanitizer{{#with.sanitizer.named}}=address{{/with.sanitizer.named}}"
-{{/with.sanitizer.address}}
-{{#with.sanitizer.thread}}
-    {{NAME_PREFIX}}_SANITIZE_THREAD: "?config:sanitizer{{#with.sanitizer.named}}=thread{{/with.sanitizer.named}}"
-{{/with.sanitizer.thread}}
-    {{NAME_PREFIX}}_CUTDOWN_OS: "?runtime:cutdown_os"
-    # Treats warnings as errors (/WX, -Werror). Not a matrix key, so it is
-    # always OFF, unless added to the configs with -E, as in
-    #   ./flow run -E w-error=on
-    # ("true", "yes", "1" and "with-w-error" also work).
-    {{NAME_PREFIX}}_W_ERROR: "?config:w-error"
-{{/with.cmake}}
-"""
-
-
-class CMakeInit(api.init.InitStep):
-    def postprocess(self, rt: api.env.Runtime, context: dict) -> None:
-        patch = chevron.render(config_json_mustache, context).rstrip()
-        if not patch:
-            return
-
-        with open(".flow/config.yml", encoding="UTF-8") as config_file:
-            patched = re.split(r"(\n\nshortcuts:\n)", config_file.read())
-
-        if len(patched) != 3:
-            return
-
-        patched.insert(1, patch)
-        content = "".join(patched)
-
-        with open(".flow/config.yml", "w", encoding="UTF-8") as config_file:
-            config_file.write(content)
 
 
 def _list_cmake_types():
@@ -62,8 +20,6 @@ def _list_cmake_types():
         sorted(key for key in data.get_internal("cmake").keys() if key),
     )
 
-
-api.init.register_init_step(CMakeInit())
 
 project.cxx.register_init_setting(
     api.ctx.Setting("PROJECT.TYPE", "CMake project type", _list_cmake_types)
