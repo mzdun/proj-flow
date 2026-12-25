@@ -100,6 +100,9 @@ if sys.platform == "win32":
     def _is_pe_exec(path: str):
         with open(path, "rb") as exe:
             mz_header = exe.read(_IMAGE_DOS_HEADER_size)
+            if len(mz_header) < _IMAGE_DOS_HEADER_size:
+                return False
+
             dos_header = struct.unpack(_IMAGE_DOS_HEADER, mz_header)
             if dos_header[0] != _MZ:
                 return False
@@ -112,6 +115,9 @@ if sys.platform == "win32":
                 exe.read(PE_offset - _IMAGE_DOS_HEADER_size)
 
             pe_header = exe.read(_IMAGE_NT_HEADERS_Signature_size)
+            if len(pe_header) < _IMAGE_NT_HEADERS_Signature_size:
+                return False
+
             signature = struct.unpack(_IMAGE_NT_HEADERS_Signature, pe_header)[0]
             return signature == _PE
 
