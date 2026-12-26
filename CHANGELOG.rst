@@ -4,6 +4,14 @@ Changelog
 
 All notable changes to this project will be documented in this file.
 
+`0.40.0 <https://github.com/mzdun/proj-flow/compare/v0.39.0...v0.40.0>`_ (2026-12-26)
+=====================================================================================
+
+New Features
+------------
+
+- **download**: add step getting tools from GitHub Releases (`eee0ad8 <https://github.com/mzdun/proj-flow/commit/eee0ad8eda4c7a43d81474a19c42cd690014ec39>`_)
+
 `0.39.0 <https://github.com/mzdun/proj-flow/compare/v0.38.3...v0.39.0>`_ (2026-12-19)
 =====================================================================================
 
