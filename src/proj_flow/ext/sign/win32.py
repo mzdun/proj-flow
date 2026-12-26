@@ -122,6 +122,9 @@ if sys.platform == "win32":
             return signature == _PE
 
     def _sign(files: Iterable[str], rt: Runtime) -> None:
+        if rt.dry_run:
+            return
+
         key = get_key(rt)
 
         if key is None or key.token is None or key.secret is None:
