@@ -308,8 +308,8 @@ class Download(step.Step):
     """Downloads prebuilt tools from GitHub Releases."""
 
     def __init__(self):
-        # the packages do not depend on the run configuration, so each one is
-        # downloaded only once, regardless of the size of the matrix
+        # the step still runs once for each value of the other matrix keys, e.g. for
+        # each compiler, but the packages are the same for all of them
         self._ready: set[tuple[Path, Package]] = set()
 
     @property
@@ -319,6 +319,10 @@ class Download(step.Step):
     @property
     def runs_before(self) -> List[str]:
         return ["Conan", "CMake", "Build"]
+
+    @property
+    def independent_of(self) -> List[str]:
+        return ["build_type"]
 
     def is_active(self, config: env.Config, rt: env.Runtime) -> bool:
         return bool(rt.items.get("download"))
