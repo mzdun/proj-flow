@@ -310,6 +310,33 @@ def test_token_from_env_before_gh(fake_rt, web, monkeypatch, variables, expected
     assert fake_rt.captured == []
 
 
+@pytest.mark.parametrize(
+    "cfg,expected",
+    [
+        ({}, "build/downloads"),
+        ({"target": None}, "build/downloads"),
+        ({"target": "tools"}, "tools"),
+        ({"target": "a/../tools"}, "a/../tools"),
+        ({"target": "."}, None),
+        ({"target": "tools/.."}, None),
+        ({"target": ".."}, None),
+        ({"target": "../other"}, None),
+        ("malformed", None),
+    ],
+)
+def test_directories_to_remove(fake_rt, cfg, expected):
+    fake_rt._cfg = {"download": cfg}
+    dirs = dl.Download().directories_to_remove(Config({}, []), fake_rt)
+    assert dirs == ([fake_rt.root / expected] if expected else [])
+
+
+def test_absolute_target_outside_is_not_removed(fake_rt, tmp_path):
+    outside = tmp_path / "outside"
+    fake_rt.root = tmp_path / "project"
+    fake_rt._cfg = {"download": {"target": str(outside)}}
+    assert dl.Download().directories_to_remove(Config({}, []), fake_rt) == []
+
+
 def test_active_only_with_config(fake_rt):
     step = dl.Download()
     assert not step.is_active(Config({}, []), fake_rt)

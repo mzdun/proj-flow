@@ -110,7 +110,7 @@ An object used by the Download step from ``proj_flow.ext.download`` extension.
 .. code-block:: yaml
 
     download:
-      target: build/download
+      target: build/downloads
       github:
         mzdun/json-runner: json-runner@0.3.0
         mzdun/cov: cov@latest
@@ -120,7 +120,14 @@ An object used by the Download step from ``proj_flow.ext.download`` extension.
 
 A directory, relative to the root of the project, where the archives are stored
 and extracted. The executables are then found in its ``bin`` subdirectory.
-Defaults to ``build/download``.
+Defaults to ``build/downloads``.
+
+.. warning::
+
+    This directory is removed with everything in it each time the Download step is
+    about to run, so do not share it with other files. Only the root of the project
+    and directories outside of it are never removed; there, the archives are
+    extracted over the existing files.
 
 ``download.github``
 -------------------

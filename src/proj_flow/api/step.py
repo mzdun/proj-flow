@@ -5,15 +5,42 @@
 The **proj_flow.api.step** exposes APIs used by run extensions.
 """
 
+import argparse
+import functools
+import inspect
 import os
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import List, cast
+from typing import List, Optional, cast
 
-from proj_flow.api.env import Config, Runtime, StepFailed
+from proj_flow.api.env import Config, FlowConfig, Runtime, StepFailed
 from proj_flow.base import inspect as _inspect
 from proj_flow.base import matrix
 from proj_flow.base.name_list import name_list
+
+
+def _accept_runtime(cls: type):
+    """
+    Adapt ``directories_to_remove(self, config)``, as written before the method
+    got the ``rt`` argument, so it can be called with both arguments.
+    """
+    method = inspect.getattr_static(cls, "directories_to_remove")
+    if not inspect.isfunction(method):
+        return
+
+    try:
+        inspect.signature(method).bind("self", "config", "rt")
+        return
+    except TypeError:
+        pass
+
+    @functools.wraps(method)
+    def directories_to_remove(self, config: Config, rt: Optional[Runtime] = None):
+        return method(self, config)
+
+    # show the actual signature, instead of the adapted one
+    del directories_to_remove.__wrapped__  # type: ignore[attr-defined]
+    setattr(cls, "directories_to_remove", directories_to_remove)
 
 
 class Step(ABC):
@@ -23,6 +50,10 @@ class Step(ABC):
     :attr:`runs_before` and, for each run configuration, every active step is
     :meth:`run` in that order.
     """
+
+    def __init_subclass__(cls, **kwargs):
+        super().__init_subclass__(**kwargs)
+        _accept_runtime(cls)
 
     @property
     @abstractmethod
@@ -84,12 +115,14 @@ class Step(ABC):
         """
         return True
 
-    def directories_to_remove(self, config: Config) -> List[Path]:
+    def directories_to_remove(self, config: Config, rt: Runtime) -> List[Path]:
         """
         Directories, which are removed before any step runs, e.g. stale build
-        or package directories.
+        or package directories. Steps, which do not need the runtime, may still
+        define this method with ``config`` only.
 
         :param config: current run configuration
+        :param rt: runtime of the run
         :returns: list of directories to remove
         """
         return []
@@ -144,9 +177,9 @@ class SerialStep(Step):
                 return False
         return True
 
-    def directories_to_remove(self, config: Config) -> List[Path]:
+    def directories_to_remove(self, config: Config, rt: Runtime) -> List[Path]:
         return matrix.flatten(
-            [child.directories_to_remove(config) for child in self.children]
+            [child.directories_to_remove(config, rt) for child in self.children]
         )
 
     def run(self, config: Config, rt: Runtime) -> None:
@@ -235,6 +268,17 @@ _dummy_config = Config(
 )
 
 
+def _make_dummy_runtime():
+    # skips FlowConfig.__init__, which would load the project config
+    cfg = FlowConfig.__new__(FlowConfig)
+    cfg._cfg = {}
+    cfg.root = Path()
+    return Runtime(argparse.Namespace(), cfg)
+
+
+_dummy_runtime = _make_dummy_runtime()
+
+
 def _extend_docstring(conv, step: Step):
     info = "".join(
         (
@@ -247,7 +291,9 @@ def _extend_docstring(conv, step: Step):
                 "Removes",
                 [
                     dirname.as_posix()
-                    for dirname in step.directories_to_remove(_dummy_config)
+                    for dirname in step.directories_to_remove(
+                        _dummy_config, _dummy_runtime
+                    )
                 ],
                 template="``{}``",
             ),

@@ -35,9 +35,10 @@ Downloads prebuilt tools from GitHub Releases and extracts them to
 ``download.target``. For more information, see :ref:`config-download` flow
 config.
 
-The tools are always downloaded and extracted over the existing files, without
-looking at the versions already there. If an installed tool misbehaves, running
-``./flow run -s Download`` again replaces it with a fresh copy.
+The whole ``download.target`` directory is removed before the run and the tools
+are always downloaded again, without looking at the versions already there. If an
+installed tool misbehaves, running ``./flow run -s Download`` again replaces it
+with a fresh copy.
 
 The release must contain an archive named
 ``<exec>-<version>-<system>[-<system version>]-<arch>``, with ``.zip`` or

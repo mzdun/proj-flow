@@ -93,7 +93,7 @@ def refresh_directories(
     for config in configs.usable:
         for step in steps:
             if step.is_active(config, rt):
-                dirs = step.directories_to_remove(config)
+                dirs = step.directories_to_remove(config, rt)
                 directories_to_refresh.update(dirs)
 
     printed = False
