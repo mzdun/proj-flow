@@ -4,6 +4,14 @@ Changelog
 
 All notable changes to this project will be documented in this file.
 
+`0.41.1 <https://github.com/mzdun/proj-flow/compare/v0.41.0...v0.41.1>`_ (2026-12-26)
+=====================================================================================
+
+Bug Fixes
+---------
+
+- **sign**: do not crash on files too short for PE headers (`1601230 <https://github.com/mzdun/proj-flow/commit/1601230857d8050a118fdf24c257c2be2f007930>`_)
+
 `0.41.0 <https://github.com/mzdun/proj-flow/compare/v0.40.0...v0.41.0>`_ (2026-12-26)
 =====================================================================================
 
