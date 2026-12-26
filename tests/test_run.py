@@ -1,6 +1,7 @@
 """Tests of running the steps for each of the run configurations."""
 
 import argparse
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -9,7 +10,7 @@ from proj_flow.api import step
 from proj_flow.api.env import Config
 from proj_flow.ext.download import Download
 from proj_flow.flow import configs as flow_configs
-from proj_flow.minimal.run import run_steps
+from proj_flow.minimal.run import refresh_directories, run_steps
 
 KEYS = ["os", "build_type"]
 
@@ -153,3 +154,97 @@ def test_extra_values_are_keys(fake_rt, monkeypatch):
     run(fake_rt, inv, configs=configs.usable)
     assert len(configs.usable) == 4
     assert len(inv.ran) == 2
+
+
+class OldStep(step.Step):
+    """Written before directories_to_remove() got the runtime."""
+
+    name = "Old"
+
+    def directories_to_remove(self, config):
+        """Old docs."""
+        return [Path("build") / config.preset]
+
+    def run(self, config, rt):
+        pass
+
+
+class OldStepChild(OldStep):
+    def directories_to_remove(self, config):
+        return [*super().directories_to_remove(config), Path("child")]
+
+
+class OldMixin:
+    def directories_to_remove(self, config):
+        return [Path("mixin")]
+
+
+class OldMixedStep(OldMixin, Recorder):
+    pass
+
+
+class NewStep(OldStep):
+    def directories_to_remove(self, config, rt):
+        return [*super().directories_to_remove(config, rt), rt.root / "new"]
+
+
+class Both(step.SerialStep):
+    name = "Both"
+    children = [OldStep(), NewStep()]
+
+
+@pytest.mark.parametrize(
+    "cls,expected",
+    [
+        (Recorder, []),
+        (OldStep, ["build/debug"]),
+        (OldStepChild, ["build/debug", "child"]),
+        (OldMixedStep, ["mixin"]),
+        (NewStep, ["build/debug", "root/new"]),
+        (Both, ["build/debug", "build/debug", "root/new"]),
+    ],
+)
+def test_directories_to_remove(fake_rt, cls, expected):
+    fake_rt.root = Path("root")
+    dirs = cls().directories_to_remove(MATRIX[0], fake_rt)
+    assert [path.as_posix() for path in dirs] == expected
+
+
+def test_adapted_method_keeps_docs():
+    assert OldStep.directories_to_remove.__doc__ == "Old docs."
+
+
+def test_register_adapts_plain_class(fake_rt, monkeypatch):
+    monkeypatch.setattr(step, "__steps", [])
+
+    @step.register
+    class Plain:
+        """Plain step."""
+
+        name = "Plain"
+
+        def directories_to_remove(self, config):
+            return [Path("plain")]
+
+        def run(self, config, rt):
+            pass
+
+    assert Plain().directories_to_remove(MATRIX[0], fake_rt) == [Path("plain")]
+    assert ":Removes: ``plain``" in Plain.__doc__
+
+
+@pytest.mark.parametrize("dry_run", [False, True])
+def test_refresh_removes_directories(fake_rt, dry_run):
+    fake_rt.dry_run = dry_run
+    stale = fake_rt.root / "build" / "downloads" / "bin" / "old"
+    stale.parent.mkdir(parents=True)
+    stale.touch()
+    other = fake_rt.root / "build" / "other"
+    other.touch()
+    fake_rt._cfg = {"download": {"github": {}}}
+
+    refresh_directories(SimpleNamespace(usable=MATRIX), fake_rt, [Download()])
+
+    assert stale.exists() == dry_run
+    assert (fake_rt.root / "build" / "downloads").exists() == dry_run
+    assert other.exists()

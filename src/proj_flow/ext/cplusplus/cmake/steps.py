@@ -74,7 +74,7 @@ class CMakeConfig(CMakeBase):
     def is_active(self, config: env.Config, rt: env.Runtime) -> bool:
         return os.path.isfile("CMakeLists.txt") and os.path.isfile("CMakePresets.json")
 
-    def directories_to_remove(self, config: env.Config) -> List[Path]:
+    def directories_to_remove(self, config: env.Config, rt: env.Runtime) -> List[Path]:
         return [config.build_dir]
 
     def run(self, config: env.Config, rt: env.Runtime) -> None:

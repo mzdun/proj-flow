@@ -25,7 +25,7 @@ from proj_flow.base import cmd
 from proj_flow.base.uname import uname
 
 LATEST = "latest"
-DEFAULT_TARGET = "build/download"
+DEFAULT_TARGET = "build/downloads"
 GITHUB_API = "https://api.github.com"
 TIMEOUT = 60
 
@@ -270,9 +270,8 @@ def download(
 ) -> None:
     """
     Download the package and extract it over whatever is already in the target
-    directory. The installed version is not checked, so running the step again
-    also repairs a broken installation. With ``--dry-run``, GitHub is still asked for the
-    release, but nothing is downloaded.
+    directory. The installed version is not checked. With ``--dry-run``, GitHub is
+    still asked for the release, but nothing is downloaded.
 
     :param package: package to download
     :param target: directory to store the archive in and to extract it to
@@ -303,6 +302,10 @@ def download(
         os.replace(archive, target / archive.name)
 
 
+def _target_dir(cfg: dict, rt: env.Runtime) -> Path:
+    return rt.root / cast(str, cfg.get("target") or DEFAULT_TARGET)
+
+
 @step.register
 class Download(step.Step):
     """Downloads prebuilt tools from GitHub Releases."""
@@ -322,10 +325,24 @@ class Download(step.Step):
 
     @property
     def independent_of(self) -> List[str]:
+        """Prebuilt tools are the same for each build type."""
         return ["build_type"]
 
     def is_active(self, config: env.Config, rt: env.Runtime) -> bool:
         return bool(rt.items.get("download"))
+
+    def directories_to_remove(self, config: env.Config, rt: env.Runtime) -> List[Path]:
+        """
+        The target directory, unless it is the project itself or is outside of it.
+        """
+        cfg = rt.items.get("download") or {}
+        if not isinstance(cfg, dict):
+            return []  # reported by run()
+
+        target = _target_dir(cfg, rt)
+        if rt.root.resolve() not in target.resolve().parents:
+            return []
+        return [target]
 
     def run(self, config: env.Config, rt: env.Runtime) -> None:
         try:
@@ -346,7 +363,7 @@ class Download(step.Step):
         if not isinstance(github, dict):
             raise DownloadError("download.github: expected a mapping")
 
-        target = rt.root / cast(str, cfg.get("target") or DEFAULT_TARGET)
+        target = _target_dir(cfg, rt)
         # report malformed entries before anything is downloaded
         packages = [Package.parse(repo, spec) for repo, spec in github.items()]
         host = Host(*uname())

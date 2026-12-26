@@ -35,7 +35,7 @@ class ConanConfig:
     def is_active(self, config: env.Config, rt: env.Runtime) -> int:
         return os.path.isfile("conanfile.txt") or os.path.isfile("conanfile.py")
 
-    def directories_to_remove(self, _: env.Config) -> List[Path]:
+    def directories_to_remove(self, config: env.Config, rt: env.Runtime) -> List[Path]:
         return [CONAN_DIR]
 
     def run(self, config: env.Config, rt: env.Runtime) -> None:
