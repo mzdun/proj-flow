@@ -100,6 +100,39 @@ environment variable is missing. Currently
 
     { ubuntu: gcc, windows: msvc }
 
+.. _config-download:
+
+``download``
+------------
+
+An object used by the Download step from ``proj_flow.ext.download`` extension.
+
+.. code-block:: yaml
+
+    download:
+      target: build/download
+      github:
+        mzdun/json-runner: json-runner@0.3.0
+        mzdun/cov: cov@latest
+
+``download.target``
+-------------------
+
+A directory, relative to the root of the project, where the archives are stored
+and extracted. The executables are then found in its ``bin`` subdirectory.
+Defaults to ``build/download``.
+
+``download.github``
+-------------------
+
+An object, where each key is a GitHub repository (``<org>/<repo>``) and each
+value names the executable and its version:
+
+``<exec>@<X.Y.Z>`` or ``<exec>@v<X.Y.Z>``
+    Exactly this version, taken from the release tagged ``v<X.Y.Z>``.
+``<exec>@latest`` or ``<exec>``
+    The latest release, not counting drafts and prereleases.
+
 ``entry``
 ---------
 
@@ -142,6 +175,8 @@ The built-in extensions are:
 
 ``proj_flow.ext.cplusplus``
     Conan and CMake steps for C++ projects.
+``proj_flow.ext.download``
+    Download step.
 ``proj_flow.ext.github``
     The :ref:`github<command-github-matrix>` commands.
 ``proj_flow.ext.python``
