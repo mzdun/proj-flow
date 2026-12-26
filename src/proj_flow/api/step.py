@@ -51,6 +51,17 @@ class Step(ABC):
         """
         return []
 
+    @property
+    def independent_of(self) -> List[str]:
+        """
+        Matrix keys, which do not change the outcome of this step, e.g.
+        ``["build_type"]``. Among the configurations differing only by these
+        keys, the step runs for the first one it is active in and is reported
+        as skipped for the others. Names, which are not matrix keys, are
+        ignored.
+        """
+        return []
+
     def platform_dependencies(self) -> List[str]:
         """
         Tools this step needs, checked before anything runs. Each entry is
@@ -104,7 +115,8 @@ class SerialStep(Step):
     """
     Step built from a sequence of other steps, run one after another. It runs
     after all the steps its children run after and is active only, if all
-    its children are.
+    its children are. It is independent only of the matrix keys all its
+    children are independent of.
     """
 
     #: Steps to run, in order.
@@ -113,6 +125,13 @@ class SerialStep(Step):
     @property
     def runs_after(self):
         return matrix.flatten([child.runs_after for child in self.children])
+
+    @property
+    def independent_of(self) -> List[str]:
+        if not self.children:
+            return []
+        first, *rest = [child.independent_of for child in self.children]
+        return [key for key in first if all(key in keys for keys in rest)]
 
     def platform_dependencies(self) -> List[str]:
         return matrix.flatten(
@@ -222,6 +241,7 @@ def _extend_docstring(conv, step: Step):
             f"\n:Name: `{step.name}`",
             _name_list("Runs after", step.runs_after),
             _name_list("Runs before", step.runs_before),
+            _name_list("Independent of", step.independent_of, template="``{}``"),
             _name_list("Requires", step.platform_dependencies(), template="``{}``"),
             _name_list(
                 "Removes",
@@ -240,6 +260,9 @@ def _extend_docstring(conv, step: Step):
     _make_private_property(conv.name)
     _make_private_property(conv.runs_before)
     _make_private_property(conv.runs_after)
+    if "independent_of" in conv.__dict__:
+        # an inherited property is shared with the documented base class
+        _make_private_property(conv.independent_of)
     _make_private(conv.is_active)
     _make_private(conv.run)
     _make_private(conv.platform_dependencies)

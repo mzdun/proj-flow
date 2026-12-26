@@ -679,7 +679,8 @@ class Config:
     #: ``compiler``.
     items: dict
 
-    #: Keys of the matrix.
+    #: Keys of the matrix, including the ones added from the command line.
+    #: Other :attr:`items` are derived from them.
     keys: List[str]
 
     def get_path(self, key: str, val: Any = None):

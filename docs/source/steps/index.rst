@@ -1,6 +1,23 @@
 Run steps
 =========
 
+The steps run for each configuration of the matrix. A step may be independent of
+some of the matrix keys, in which case it runs only for the first of the
+configurations differing by nothing else and is marked as skipped for the
+others:
+
+.. code-block:: none
+
+    - 1/2: Debug with gcc on ubuntu
+    -- step 1/4: Download
+    ...
+    - 2/2: Release with gcc on ubuntu
+    -- step 1/4: Download (skipped)
+    ...
+
+Custom steps list such keys in :attr:`Step.independent_of
+<proj_flow.api.step.Step.independent_of>`.
+
 Download
 --------
 
@@ -9,6 +26,9 @@ Download
 |                   | and ``download`` in flow config                 |
 +-------------------+-------------------------------------------------+
 | **Runs before:**  | Conan, CMake and Build                          |
++-------------------+-------------------------------------------------+
+| **Independent     | ``build_type``                                  |
+| of:**             |                                                 |
 +-------------------+-------------------------------------------------+
 
 Downloads prebuilt tools from GitHub Releases and extracts them to
