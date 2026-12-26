@@ -4,6 +4,14 @@ Changelog
 
 All notable changes to this project will be documented in this file.
 
+`0.41.2 <https://github.com/mzdun/proj-flow/compare/v0.41.1...v0.41.2>`_ (2026-12-26)
+=====================================================================================
+
+Bug Fixes
+---------
+
+- **sign**: do not run signtool in dry runs (`ef9d563 <https://github.com/mzdun/proj-flow/commit/ef9d563178570770a7fec2bfe588bc98192ab2e9>`_)
+
 `0.41.1 <https://github.com/mzdun/proj-flow/compare/v0.41.0...v0.41.1>`_ (2026-12-26)
 =====================================================================================
 
