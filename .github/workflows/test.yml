@@ -39,7 +39,12 @@ jobs:
       - name: Install
         run: python -m pip install -e ".[test]"
 
+      - name: Run tests
+        if: ${{ matrix.os != 'ubuntu-latest' }}
+        run: python -m pytest --junitxml=test-results.xml
+
       - name: Run tests with coverage
+        if: ${{ matrix.os == 'ubuntu-latest' }}
         run: >
           python -m pytest
           --cov
@@ -62,9 +67,13 @@ jobs:
             test-results.xml
             coverage.xml
 
-  docstrings:
-    name: Docstring coverage
+  lint-packaging:
+    name: Lint & Packaging
     runs-on: ubuntu-latest
+    outputs:
+      docstrings: ${{ steps.docstrings.outcome }}
+      package: ${{ steps.outcomes.outputs.package }}
+
     steps:
       - uses: actions/checkout@v4
 
@@ -72,12 +81,16 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: pyproject.toml
+          cache-dependency-path: |
+            pyproject.toml
+            .github/workflows/test.yml
 
-      - name: Install
-        run: python -m pip install "interrogate~=1.7"
+      - name: Install tools
+        id: tools
+        run: python -m pip install "interrogate~=1.7" "build~=1.4" "twine<=7.0"
 
       - name: Check docstrings
+        id: docstrings
         # settings, including fail-under, live in [tool.interrogate]
         run: |
           python -m interrogate src/proj_flow | tee interrogate.txt
@@ -88,68 +101,60 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload results
+      - name: Build sdist and wheel
+        id: build
+        # check the packages even if the docstrings need attention
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        run: python -m build
+
+      - name: Strict twine check
+        id: twine
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: python -m twine check --strict dist/*.whl dist/*.tar.gz
+
+      - name: Install wheel in a clean environment
+        id: install
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          expected="proj-flow version $(PYTHONPATH=src python -c 'import proj_flow; print(proj_flow.__version__)')"
+          python -m venv "$RUNNER_TEMP/wheel-env"
+          "$RUNNER_TEMP/wheel-env/bin/python" -m pip install dist/*.whl
+          # away from the sources, so only the installed package can be found
+          cd "$RUNNER_TEMP"
+          actual="$(wheel-env/bin/proj-flow --version)"
+          echo "$actual"
+          test "$actual" = "$expected"
+          wheel-env/bin/proj-flow --help > /dev/null
+
+      - name: Record package outcomes
+        id: outcomes
+        if: ${{ !cancelled() }}
+        env:
+          BUILD: ${{ steps.build.outcome }}
+          TWINE: ${{ steps.twine.outcome }}
+          INSTALL: ${{ steps.install.outcome }}
+        run: |
+          mkdir -p package-report
+          jq -n \
+            --arg build "$BUILD" --arg twine "$TWINE" --arg install "$INSTALL" \
+            '{"sdist and wheel build": $build,
+              "twine check --strict": $twine,
+              "wheel installs and runs": $install}' \
+            > package-report/package.json
+          if [ "$BUILD $TWINE $INSTALL" = "success success success" ]; then
+            echo "package=success" >> "$GITHUB_OUTPUT"
+          else
+            echo "package=failure" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Upload docstring results
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
           name: docstrings
           path: interrogate.txt
 
-  package:
-    name: Package sanity
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-          cache: pip
-          cache-dependency-path: pyproject.toml
-
-      - name: Install
-        run: python -m pip install . build twine
-
-      - name: Build and check with proj-flow
-        id: verify
-        # the same "Build" and "Check Twine" steps used locally
-        run: python -m proj_flow verify
-
-      - name: Strict twine check
-        id: twine
-        # "Check Twine" passes when it finds no packages; make sure there are some
-        run: |
-          ls dist/*.whl dist/*.tar.gz
-          python -m twine check --strict dist/*
-
-      - name: Install wheel in a clean environment
-        id: install
-        run: |
-          python -m venv /tmp/wheel-env
-          /tmp/wheel-env/bin/python -m pip install dist/*.whl
-          cd /tmp
-          expected="proj-flow version $(python -c 'import proj_flow; print(proj_flow.__version__)')"
-          actual="$(/tmp/wheel-env/bin/proj-flow --version)"
-          echo "$actual"
-          test "$actual" = "$expected"
-          /tmp/wheel-env/bin/proj-flow --help > /dev/null
-
-      - name: Record step outcomes
-        if: ${{ !cancelled() }}
-        env:
-          VERIFY: ${{ steps.verify.outcome }}
-          TWINE: ${{ steps.twine.outcome }}
-          INSTALL: ${{ steps.install.outcome }}
-        run: |
-          mkdir -p package-report
-          jq -n \
-            --arg verify "$VERIFY" --arg twine "$TWINE" --arg install "$INSTALL" \
-            '{"proj-flow verify (Build, Check Twine)": $verify,
-              "twine check --strict": $twine,
-              "wheel installs and runs": $install}' \
-            > package-report/package.json
-
-      - name: Upload step outcomes
+      - name: Upload package outcomes
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
@@ -166,7 +171,7 @@ jobs:
 
   report:
     name: PR summary
-    needs: [tests, docstrings, package]
+    needs: [tests, lint-packaging]
     # report failures too, but only for pull requests from this repository;
     # the token of a pull request from a fork cannot comment
     if: >-
@@ -198,8 +203,8 @@ jobs:
       - name: Build the summary
         env:
           TESTS_RESULT: ${{ needs.tests.result }}
-          DOCSTRINGS_RESULT: ${{ needs.docstrings.result }}
-          PACKAGE_RESULT: ${{ needs.package.result }}
+          DOCSTRINGS_RESULT: ${{ needs.lint-packaging.outputs.docstrings }}
+          PACKAGE_RESULT: ${{ needs.lint-packaging.outputs.package }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           python .github/scripts/pr_report.py artifacts pyproject.toml > comment.md
