@@ -10,7 +10,7 @@ import shutil
 import sys
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Annotated, List, Optional, Set, cast
+from typing import Annotated, Dict, List, Optional, Set, cast
 
 from proj_flow import api, dependency
 from proj_flow.base import matrix
@@ -93,7 +93,7 @@ def refresh_directories(
     for config in configs.usable:
         for step in steps:
             if step.is_active(config, rt):
-                dirs = step.directories_to_remove(config)
+                dirs = step.directories_to_remove(config, rt)
                 directories_to_refresh.update(dirs)
 
     printed = False
@@ -141,13 +141,22 @@ def compilers_env_setup(compiler: List[str], rt: api.env.Runtime):
                 rt.message(f"set {var}={value}")
 
 
+def _matrix_values(step: api.step.Step, config: api.env.Config):
+    # only the matrix keys are compared, as the values derived from them, e.g.
+    # build_name or preset, change together with the ignored ones
+    ignored = step.independent_of
+    return {key: config.items.get(key) for key in config.keys if key not in ignored}
+
+
 def run_steps(
     configs: Configs, rt: api.env.Runtime, program: List[api.step.Step], printed: bool
 ) -> None:
     """
     Run the active steps for each usable config, with the compilers and the
-    ``run-env.<step>`` environment of each step set up. Stops at the first
-    failed step.
+    ``run-env.<step>`` environment of each step set up. A step is skipped, if
+    it already ran for a config differing only by the matrix keys the step is
+    :attr:`independent of <proj_flow.api.step.Step.independent_of>`. Stops at
+    the first failed step.
 
     :param configs: run configurations
     :param rt: runtime of the run
@@ -158,6 +167,7 @@ def run_steps(
     """
     config_count = len(configs.usable)
     steps_ran = 0
+    already_ran: Dict[str, List[dict]] = {}
     for config_index in range(config_count):
         config = configs.usable[config_index]
         steps = [step for step in program if step.is_active(config, rt)]
@@ -184,10 +194,22 @@ def run_steps(
         with compilers_env_setup(compilers, rt):
             for index in range(step_count):
                 step = steps[index]
+                skipped = False
+                if step.independent_of:
+                    values = _matrix_values(step, config)
+                    previous = already_ran.setdefault(step.name, [])
+                    skipped = values in previous
+                    if not skipped:
+                        previous.append(values)
+
+                suffix = " (skipped)" if skipped else ""
                 print(
-                    f"-- step {index + 1}/{step_count}: {step.name}",
+                    f"-- step {index + 1}/{step_count}: {step.name}{suffix}",
                     file=sys.stderr,
                 )
+                if skipped:
+                    continue
+
                 steps_ran += 1
                 with prep_environment(rt, f"run-env.{step.name}"):
                     step.run(config, rt)

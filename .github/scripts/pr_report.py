@@ -10,14 +10,14 @@ The artifacts directory holds one subdirectory per artifact, as downloaded
 by ``actions/download-artifact`` without a ``name``:
 
 - ``test-results-<os>-py<version>/`` with ``test-results.xml`` (JUnit) and
-  ``coverage.xml`` (Cobertura),
+  ``coverage.xml`` (Cobertura, only from Ubuntu),
 - ``docstrings/interrogate.txt``,
 - ``package/package.json`` with the outcome of each packaging step,
 - ``dists/`` with the built distributions.
 
-Results of the jobs themselves come from the ``TESTS_RESULT``,
-``DOCSTRINGS_RESULT`` and ``PACKAGE_RESULT`` environment variables, and the
-link to the run from the standard ``GITHUB_*`` ones.
+Results of the tests, docstring check and packaging come from the
+``TESTS_RESULT``, ``DOCSTRINGS_RESULT`` and ``PACKAGE_RESULT`` environment
+variables, and the link to the run from the standard ``GITHUB_*`` ones.
 """
 
 import json

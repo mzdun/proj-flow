@@ -1,6 +1,56 @@
 Run steps
 =========
 
+The steps run for each configuration of the matrix. A step may be independent of
+some of the matrix keys, in which case it runs only for the first of the
+configurations differing by nothing else and is marked as skipped for the
+others:
+
+.. code-block:: none
+
+    - 1/2: Debug with gcc on ubuntu
+    -- step 1/4: Download
+    ...
+    - 2/2: Release with gcc on ubuntu
+    -- step 1/4: Download (skipped)
+    ...
+
+Custom steps list such keys in :attr:`Step.independent_of
+<proj_flow.api.step.Step.independent_of>`.
+
+Download
+--------
+
++-------------------+-------------------------------------------------+
+| **Needs:**        | ``proj_flow.ext.download`` extension            |
+|                   | and ``download`` in flow config                 |
++-------------------+-------------------------------------------------+
+| **Runs before:**  | Conan, CMake and Build                          |
++-------------------+-------------------------------------------------+
+| **Independent     | ``build_type``                                  |
+| of:**             |                                                 |
++-------------------+-------------------------------------------------+
+
+Downloads prebuilt tools from GitHub Releases and extracts them to
+``download.target``. For more information, see :ref:`config-download` flow
+config.
+
+The whole ``download.target`` directory is removed before the run and the tools
+are always downloaded again, without looking at the versions already there. If an
+installed tool misbehaves, running ``./flow run -s Download`` again replaces it
+with a fresh copy.
+
+The release must contain an archive named
+``<exec>-<version>-<system>[-<system version>]-<arch>``, with ``.zip`` or
+``.tar.*`` extension, which is how the StorePackages step names them. If there is
+no archive for current version of the system, the closest older one is used.
+
+.. note::
+
+    GitHub has a low rate limit for anonymous requests. To avoid it, log in with
+    ``gh auth login`` or, especially on CI, set ``$GH_TOKEN`` or
+    ``$GITHUB_TOKEN``. The variables take precedence over ``gh``.
+
 Conan
 -----
 

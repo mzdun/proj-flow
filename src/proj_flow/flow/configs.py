@@ -304,7 +304,15 @@ class Configs:
         ]
 
         extra = (cast(list[str], args.extra) if hasattr(args, "extra") else None) or []
-        usable = _apply_extras(usable, matrix.cartesian(_extras(extra)))
+        extra_values = _extras(extra)
+        # values from the matrix win over the extra ones, so an extra is a key
+        # of the matrix only if some configs get their value from it
+        keys = keys + [
+            name
+            for name in extra_values
+            if name not in keys and not all(name in config for config in usable)
+        ]
+        usable = _apply_extras(usable, matrix.cartesian(extra_values))
 
         if not expand_compilers:
             self.usable = [env.Config(conf, keys) for conf in usable]
