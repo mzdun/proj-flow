@@ -1,6 +1,35 @@
 Run steps
 =========
 
+Download
+--------
+
++-------------------+-------------------------------------------------+
+| **Needs:**        | ``proj_flow.ext.download`` extension            |
+|                   | and ``download`` in flow config                 |
++-------------------+-------------------------------------------------+
+| **Runs before:**  | Conan, CMake and Build                          |
++-------------------+-------------------------------------------------+
+
+Downloads prebuilt tools from GitHub Releases and extracts them to
+``download.target``. For more information, see :ref:`config-download` flow
+config.
+
+The tools are always downloaded and extracted over the existing files, without
+looking at the versions already there. If an installed tool misbehaves, running
+``./flow run -s Download`` again replaces it with a fresh copy.
+
+The release must contain an archive named
+``<exec>-<version>-<system>[-<system version>]-<arch>``, with ``.zip`` or
+``.tar.*`` extension, which is how the StorePackages step names them. If there is
+no archive for current version of the system, the closest older one is used.
+
+.. note::
+
+    GitHub has a low rate limit for anonymous requests. To avoid it, log in with
+    ``gh auth login`` or, especially on CI, set ``$GH_TOKEN`` or
+    ``$GITHUB_TOKEN``. The variables take precedence over ``gh``.
+
 Conan
 -----
 
