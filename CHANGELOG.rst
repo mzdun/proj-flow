@@ -4,6 +4,15 @@ Changelog
 
 All notable changes to this project will be documented in this file.
 
+`0.41.0 <https://github.com/mzdun/proj-flow/compare/v0.40.0...v0.41.0>`_ (2026-12-26)
+=====================================================================================
+
+New Features
+------------
+
+- **run**: skip steps independent of some matrix keys (`f902f6d <https://github.com/mzdun/proj-flow/commit/f902f6d4d1d3ee6c36c462b375501a792bb1abe4>`_)
+- **run**: pass runtime to directories_to_remove (`92cf777 <https://github.com/mzdun/proj-flow/commit/92cf7778a23302ce599bc6cffebe30f1852ac1f4>`_)
+
 `0.40.0 <https://github.com/mzdun/proj-flow/compare/v0.39.0...v0.40.0>`_ (2026-12-26)
 =====================================================================================
 
