@@ -4,6 +4,14 @@ Changelog
 
 All notable changes to this project will be documented in this file.
 
+`0.41.3 <https://github.com/mzdun/proj-flow/compare/v0.41.2...v0.41.3>`_ (2026-12-27)
+=====================================================================================
+
+Bug Fixes
+---------
+
+- **github**: use installed runner list when network is down (`c8c589c <https://github.com/mzdun/proj-flow/commit/c8c589c873d8ee208a9e29ac89f27a40d5824964>`_)
+
 `0.41.2 <https://github.com/mzdun/proj-flow/compare/v0.41.1...v0.41.2>`_ (2026-12-26)
 =====================================================================================
 
