@@ -12,6 +12,7 @@ import copy
 import datetime
 import os
 import sys
+from http import client as http_client
 from pathlib import Path
 from typing import Any, Callable, Dict, List, cast
 
@@ -161,19 +162,26 @@ __this_directory_on_github = "https://raw.githubusercontent.com/mzdun/proj-flow/
 __files = dict[str, bytes]()
 
 
+def _download(filename: str):
+    import httplib2
+
+    try:
+        http = httplib2.Http(".cache", timeout=10)
+        response, content = http.request(f"{__this_directory_on_github}/{filename}")
+    except (httplib2.HttpLib2Error, http_client.HTTPException, OSError):
+        # no network, no DNS, timeout, broken connection...
+        return None
+
+    return cast(bytes, content) if int(response.status) // 100 == 2 else None
+
+
 def _cached_download(filename: str):
     global __files
     if filename not in __files or not __files[filename]:
-        import httplib2
-
-        http = httplib2.Http(".cache")
-        response, content = http.request(f"{__this_directory_on_github}/{filename}")
-        status = int(response.status)
-        if status % 100 < 4:
-            __files[filename] = cast(bytes, content)
-        else:
-            with (Path(__file__).parent / filename).open("rb") as f:
-                __files[filename] = f.read()
+        content = _download(filename)
+        if content is None:
+            content = (Path(__file__).parent / filename).read_bytes()
+        __files[filename] = content
 
     return __files[filename]
 
