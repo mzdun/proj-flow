@@ -137,6 +137,7 @@ def add_release(
     omit: list[str],
     git: commit.Git,
     hosting: commit.Hosting,
+    force_push: bool = False,
 ):
     """
     Bumps the project version based on current git logs, creates a "chore"
@@ -161,6 +162,8 @@ def add_release(
     :param omit: refs and ranges of commits to hide in the changelog
     :param git: git wrapper for the repository
     :param hosting: hosting service to release on
+    :param force_push: force-push the release with lease, instead of letting
+        the remote reject a push, which is not a fast-forward
     :returns: the new version tag
     :raises NoProjectError: no project suite recognizes the project
     :raises VersionNotAdvancing: no change since previous tag bumps the
@@ -231,7 +234,7 @@ def add_release(
     git.annotated_tag(setup.curr_tag, commit_message)
 
     if hosting.is_active:
-        info = hosting.add_release(changelog, setup, git, draft)
+        info = hosting.add_release(changelog, setup, git, draft, force_push=force_push)
         if info.url:
             msg = "Visit draft at" if info.is_draft else "Visit release at"
             rt.message(msg, info.url, level=env.Msg.ALWAYS)

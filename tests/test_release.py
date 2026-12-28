@@ -118,7 +118,7 @@ def release_rt(root, separator, *messages, tags="v1.2.3\n", dry_run=False):
     return rt
 
 
-def run_add_release(rt, hosting=None, forced_level=None, draft=True):
+def run_add_release(rt, hosting=None, forced_level=None, draft=True, **kwargs):
     return release.add_release(
         rt,
         dbg_changelog=False,
@@ -130,6 +130,7 @@ def run_add_release(rt, hosting=None, forced_level=None, draft=True):
         omit=[],
         git=commit.Git(rt),
         hosting=hosting or FakeHosting(),
+        **kwargs,
     )
 
 
@@ -221,6 +222,14 @@ def test_add_release_published_message(project, separator):
     rt = release_rt(project, separator, "fix: crash")
     run_add_release(rt, draft=False)
     assert any(m.startswith("Visit release at") for m in rt.messages)
+
+
+@pytest.mark.parametrize("kwargs", [{}, {"force_push": True}])
+def test_add_release_force_push(project, separator, kwargs):
+    rt = release_rt(project, separator, "fix: crash")
+    hosting = FakeHosting()
+    run_add_release(rt, hosting, **kwargs)
+    assert hosting.force_push is kwargs.get("force_push", False)
 
 
 def test_add_release_version_updaters(project, separator, monkeypatch):

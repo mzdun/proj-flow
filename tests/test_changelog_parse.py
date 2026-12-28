@@ -264,6 +264,7 @@ def test_mutating_commands():
     git.commit("msg")
     git.annotated_tag("v1.0.0", "release 1.0.0")
     git.push_with_refs("origin", "main")
+    git.push_with_refs("origin", "main", force=True)
     git.delete_tag("v1.0.0")
     git.delete_remote_tag("origin", "v1.0.0")
     git.reset_keep("HEAD~")
@@ -273,6 +274,7 @@ def test_mutating_commands():
         ("git", "add", "a", "b"),
         ("git", "commit", "-m", "msg"),
         ("git", "tag", "-am", "release 1.0.0", "v1.0.0"),
+        ("git", "push", "--atomic", "origin", "main", "--follow-tags"),
         (
             "git",
             "push",

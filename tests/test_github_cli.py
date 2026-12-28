@@ -5,12 +5,29 @@ from fakes import FakeRuntime
 
 from proj_flow.ext.github import cli
 from proj_flow.log import commit
+from proj_flow.log.hosting import github
 
 
 @pytest.fixture(autouse=True)
 def no_github_actions(monkeypatch):
     for name in ["GITHUB_ACTIONS", "GITHUB_BASE_REF", "GITHUB_REF_NAME"]:
         monkeypatch.delenv(name, raising=False)
+
+
+@pytest.mark.parametrize(
+    "kwargs, flags", [({}, ()), ({"force_push": True}, ("--force-with-lease",))]
+)
+def test_github_release_push(kwargs, flags):
+    rt = branch_rt("main")
+    rt.respond("gh", "api", stdout="{}")
+    hosting = github.GitHub(github._GitHub("origin", "owner", "repo"), rt)
+    setup = commit.LogSetup(hosting, "v1.0.0", "v1.0.1", omit=[])
+
+    hosting.add_release({}, setup, commit.Git(rt), draft=True, **kwargs)
+
+    assert rt.calls == [
+        ("git", "push", "--atomic", "origin", "main", "--follow-tags", *flags)
+    ]
 
 
 def branch_rt(branch: str, dry_run: bool = False):
