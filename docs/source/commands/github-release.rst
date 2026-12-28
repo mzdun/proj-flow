@@ -10,6 +10,7 @@ Synopsis
 
    $ ./flow github release [--all] [--force level] [--publish {ON,OFF}]
                            [--changelog] [--omit range] [--with type [type ...]]
+                           [--force-push]
    $ ./flow github release --retract [--force-retract]
    $ GITHUB_ACTIONS=true GITHUB_OUTPUT=<file path> ./flow github release ...
 
@@ -47,6 +48,12 @@ and push it all to GitHub.
 ``--with type [type ...]``
    *(optional)* Use these Conventional Commit types in addition to
    *breaking*, *feat* and *fix*, e.g. ``--with docs refactor``.
+
+``--force-push``
+   *(optional)* Push the release with ``--force-with-lease``, allowing it to
+   rewrite the history of the remote branch. Normally, a regular push is used,
+   which GitHub rejects, if the remote branch has commits missing locally. Has
+   no effect on ``--retract``, which always pushes with lease.
 
 ``--retract``
    *(optional)* Instead of releasing, undo the release, whose ``"chore"``

@@ -81,6 +81,7 @@ class FakeHosting(commit.Hosting):
         self.release = release
         self.delete_ok = delete_ok
         self.added: list[tuple] = []
+        self.force_push: Optional[bool] = None
         self.deleted: list[commit.ReleaseInfo] = []
 
     @property
@@ -98,7 +99,8 @@ class FakeHosting(commit.Hosting):
             return f"{self.host_link}/issues/{ref[1:]}"
         return None
 
-    def add_release(self, log, setup, git, draft):
+    def add_release(self, log, setup, git, draft, force_push=False):
+        self.force_push = force_push
         self.added.append((log, setup.curr_tag, draft))
         return commit.ReleaseInfo(
             url=f"{self.host_link}/releases/{setup.curr_tag}",

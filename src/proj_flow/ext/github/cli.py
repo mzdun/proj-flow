@@ -139,6 +139,14 @@ def release_cmd(
             default=lambda: list(),
         ),
     ],
+    force_push: typing.Annotated[
+        bool,
+        arg.FlagArgument(
+            help="Push the release with --force-with-lease. Without it, the push "
+            "is rejected, if the remote branch has commits missing locally.",
+            names=["--force-push"],
+        ),
+    ],
     retract: typing.Annotated[
         bool,
         arg.FlagArgument(
@@ -213,6 +221,7 @@ def release_cmd(
             omit=omit or [],
             git=git,
             hosting=gh_links,
+            force_push=force_push,
         )
         released = not not next_tag
     except log.release.VersionNotAdvancing as err:

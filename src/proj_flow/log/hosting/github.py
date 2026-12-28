@@ -213,11 +213,16 @@ class GitHub(commit.Hosting):
         setup: commit.LogSetup,
         git: commit.Git,
         draft: bool,
+        force_push: bool = False,
     ) -> commit.ReleaseInfo:
         if setup.curr_tag is None:
             git.rt.fatal(f"New tag is needed.")
 
-        git.push_with_refs(self.remote, git.current_branch() or self.rt.default_branch)
+        git.push_with_refs(
+            self.remote,
+            git.current_branch() or self.rt.default_branch,
+            force=force_push,
+        )
 
         body = msg.ReleaseMessage(setup).format_changelog(log)
 

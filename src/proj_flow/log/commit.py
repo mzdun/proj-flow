@@ -342,6 +342,7 @@ class Hosting(ABC):
         setup: "LogSetup",
         git: "Git",
         draft: bool,
+        force_push: bool = False,
     ) -> ReleaseInfo:
         """
         Push the release commit and tag created for current setup, then create
@@ -352,6 +353,8 @@ class Hosting(ABC):
             new release
         :param git: git wrapper to push the release with
         :param draft: create the release as a draft
+        :param force_push: overwrite the remote branch, even if its history
+            differs from the local one
         :returns: information about the created release
         """
         ...
@@ -427,7 +430,12 @@ class NoHosting(Hosting):
         return None
 
     def add_release(
-        self, log: ChangeLog, setup: "LogSetup", git: "Git", draft: bool
+        self,
+        log: ChangeLog,
+        setup: "LogSetup",
+        git: "Git",
+        draft: bool,
+        force_push: bool = False,
     ) -> ReleaseInfo:
         return ReleaseInfo(is_draft=False)
 
@@ -744,18 +752,19 @@ class Git:
         """
         self.cmd("tag", "-am", message, new_tag)
 
-    def push_with_refs(self, remote: str, branch: str):
+    def push_with_refs(self, remote: str, branch: str, force: bool = False):
         """
-        Push the branch with its annotated tags, with lease. The push is
-        atomic, so a rejected branch (e.g. by branch protection) does not
-        leave the new tag on the remote.
+        Push the branch with its annotated tags. The push is atomic, so a
+        rejected branch (e.g. by branch protection, or because the remote has
+        commits missing locally) does not leave the new tag on the remote.
 
         :param remote: name of the remote to push to
         :param branch: branch to push
+        :param force: force-push with lease, allowing the push to rewrite
+            the history of the remote branch
         """
-        self.cmd(
-            "push", "--atomic", remote, branch, "--follow-tags", "--force-with-lease"
-        )
+        args = ["--force-with-lease"] if force else []
+        self.cmd("push", "--atomic", remote, branch, "--follow-tags", *args)
 
     def head_commit(self) -> tuple[str, str]:
         """
