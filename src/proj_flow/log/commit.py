@@ -20,6 +20,7 @@ from typing import NamedTuple, Optional
 
 from proj_flow.api import env
 from proj_flow.base import registry
+from proj_flow.log.error import PushError
 
 #: Line separating commits in the ``git log`` output parsed by
 #: :meth:`Git.get_log`. Randomized, so no commit message can contain it by
@@ -356,6 +357,8 @@ class Hosting(ABC):
         :param force_push: overwrite the remote branch, even if its history
             differs from the local one
         :returns: information about the created release
+        :raises PushError: the push has failed; the caller takes the local
+            commit and tag back, so do not raise it after a successful push
         """
         ...
 
@@ -762,9 +765,13 @@ class Git:
         :param branch: branch to push
         :param force: force-push with lease, allowing the push to rewrite
             the history of the remote branch
+        :raises PushError: the push was rejected, or has failed otherwise
         """
         args = ["--force-with-lease"] if force else []
-        self.cmd("push", "--atomic", remote, branch, "--follow-tags", *args)
+        try:
+            self.cmd("push", "--atomic", remote, branch, "--follow-tags", *args)
+        except env.StepFailed as error:
+            raise PushError(remote, branch) from error
 
     def head_commit(self) -> tuple[str, str]:
         """

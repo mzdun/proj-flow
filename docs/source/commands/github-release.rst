@@ -21,6 +21,10 @@ Bump the project version based on current git logs, create a ``"chore"``
 commit for the change, attach an annotated tag with the version number
 and push it all to GitHub.
 
+If the push fails, e.g. because GitHub has rejected it, the local commit and
+tag are removed again. When the remote branch has commits missing locally,
+bring them in with ``git pull`` and repeat the command.
+
 ``--all``
    *(optional)* Take all Conventional Commits. Normally, only ``feat:``, ``fix:``
    and ``docs:`` are taken into changelog. With this flags everything with

@@ -9,7 +9,13 @@ from proj_flow.api import release as api_release
 from proj_flow.ext.python.version import ProjectSuite
 from proj_flow.log import commit, release
 from proj_flow.log.commit import Level
-from proj_flow.log.error import NoProjectError, ReleaseError, VersionNotAdvancing
+from proj_flow.log.error import (
+    NoProjectError,
+    PushError,
+    ReleaseError,
+    VersionNotAdvancing,
+)
+from proj_flow.log.hosting import github
 from proj_flow.log.rich_text import markdown
 
 HEAD = "f" * 40
@@ -230,6 +236,40 @@ def test_add_release_force_push(project, separator, kwargs):
     hosting = FakeHosting()
     run_add_release(rt, hosting, **kwargs)
     assert hosting.force_push is kwargs.get("force_push", False)
+
+
+def github_release(rt):
+    rt._cfg["default-branch"] = "main"
+    rt.respond("git", "branch", "--show-current", stdout="main\n")
+    rt.respond("git", "log", "-1", stdout=f"{HEAD}\nchore: release 1.2.4\n")
+    return github.GitHub(github._GitHub("origin", "owner", "repo"), rt)
+
+
+def test_add_release_push_failure_is_undone(project, separator):
+    rt = release_rt(project, separator, "fix: crash")
+    rt.failing.append(("git", "push"))
+
+    with pytest.raises(PushError, match="Could not push main to origin."):
+        run_add_release(rt, github_release(rt))
+
+    assert rt.calls[-3:] == [
+        ("git", "push", "--atomic", "origin", "main", "--follow-tags"),
+        ("git", "tag", "-d", "v1.2.4"),
+        ("git", "reset", "--keep", "HEAD~"),
+    ]
+    assert not any(call[0] == "gh" for call in rt.captured)
+    assert any(HEAD[:8] in m for m in rt.messages)
+
+
+def test_add_release_failure_after_push_is_kept(project, separator):
+    rt = release_rt(project, separator, "fix: crash")
+    rt.respond("gh", "api", returncode=1)
+
+    with pytest.raises(SystemExit):
+        run_add_release(rt, github_release(rt))
+
+    # the commit and the tag are already on the remote
+    assert rt.calls[-1][:2] == ("git", "push")
 
 
 def test_add_release_version_updaters(project, separator, monkeypatch):
