@@ -25,6 +25,19 @@ class NoProjectError(ReleaseError):
         super().__init__("No project definition found.")
 
 
+class PushError(ReleaseError):
+    """
+    Pushing the release commit and tag has failed, so neither of them is on
+    the remote.
+
+    :param remote: name of the remote
+    :param branch: branch, which could not be pushed
+    """
+
+    def __init__(self, remote: str, branch: str):
+        super().__init__(f"Could not push {branch} to {remote}.")
+
+
 class VersionNotAdvancing(Exception):
     """
     Changes since the previous release do not bump the version. The

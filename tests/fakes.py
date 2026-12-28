@@ -4,7 +4,7 @@ import subprocess
 from pathlib import Path
 from typing import Optional
 
-from proj_flow.api.env import Runtime
+from proj_flow.api.env import Runtime, StepFailed
 from proj_flow.log import commit
 
 
@@ -26,6 +26,7 @@ class FakeRuntime(Runtime):
         self.root = root or Path()
         self.responses: dict[tuple[str, ...], tuple[int, str]] = responses or {}
         self.dry_run = dry_run
+        self.failing: list[tuple[str, ...]] = []
         # the rest of what Runtime(rt, rt) copies
         self.silent = False
         self.verbose = False
@@ -58,6 +59,8 @@ class FakeRuntime(Runtime):
 
     def cmd(self, *args: str):
         self.calls.append(args)
+        if any(args[: len(prefix)] == prefix for prefix in self.failing):
+            raise StepFailed()
 
     def print(self, *args: str, raw=False):
         pass

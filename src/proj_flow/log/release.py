@@ -15,7 +15,12 @@ from proj_flow import api
 from proj_flow.api import env
 from proj_flow.base import registry
 from proj_flow.log import commit, fmt, rich_text
-from proj_flow.log.error import NoProjectError, ReleaseError, VersionNotAdvancing
+from proj_flow.log.error import (
+    NoProjectError,
+    PushError,
+    ReleaseError,
+    VersionNotAdvancing,
+)
 
 #: Single path or a list of paths.
 OneOrMoreStrings = Union[str, Iterable[str]]
@@ -144,7 +149,8 @@ def add_release(
     commit for the change and attaches an annotated tag with the version
     number. If the hosting is active, its :meth:`Hosting.add_release()
     <proj_flow.log.commit.Hosting.add_release>` pushes the commit with the tag
-    and creates the release; otherwise, nothing is pushed.
+    and creates the release; otherwise, nothing is pushed. If the push fails,
+    the local commit and tag are removed, so the release can be tried again.
 
     With ``--dry-run`` (and no ``dbg_changelog``), the project files are not
     modified, while the git commands are only printed.
@@ -168,6 +174,7 @@ def add_release(
     :raises NoProjectError: no project suite recognizes the project
     :raises VersionNotAdvancing: no change since previous tag bumps the
         version
+    :raises PushError: the release could not be pushed and was undone locally
     """
 
     suite, project = api.release.project_suites.find(_get_project(rt))
@@ -234,7 +241,20 @@ def add_release(
     git.annotated_tag(setup.curr_tag, commit_message)
 
     if hosting.is_active:
-        info = hosting.add_release(changelog, setup, git, draft, force_push=force_push)
+        try:
+            info = hosting.add_release(
+                changelog, setup, git, draft, force_push=force_push
+            )
+        except PushError:
+            head, _ = git.head_commit()
+            rt.message(
+                f"Push failed, removing local tag {setup.curr_tag} and release "
+                f"commit {head[:8]}",
+                level=env.Msg.ALWAYS,
+            )
+            git.delete_tag(setup.curr_tag)
+            git.reset_keep("HEAD~")
+            raise
         if info.url:
             msg = "Visit draft at" if info.is_draft else "Visit release at"
             rt.message(msg, info.url, level=env.Msg.ALWAYS)
