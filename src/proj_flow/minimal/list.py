@@ -171,6 +171,16 @@ def main(
 
 
 def _iterate_levels(menu: cli.argument.Command, prefix: str):
+    """
+    Go through the subcommands of the menu, one list for each group of
+    siblings. A group is always followed by the groups nested in it.
+
+    :param menu: command to list the subcommands of
+    :param prefix: names of the parent commands, with a trailing space, or an
+        empty string for the root of the menu
+    :returns: generator of lists, with a full name and a description of each
+        command
+    """
     yield [(f"{prefix}{cmd.name}", cmd.doc) for cmd in menu.children]
     for cmd in menu.children:
         child_prefix = f"{prefix}{cmd.name} "
@@ -179,6 +189,13 @@ def _iterate_levels(menu: cli.argument.Command, prefix: str):
 
 
 def _walk_menu(menu: cli.argument.Command):
+    """
+    List all the commands in the whole menu.
+
+    :param menu: any command of the menu; the search always starts at the root
+    :returns: list of full names (e.g. ``"github release"``) and descriptions
+        of the commands
+    """
     root = menu
     while root.parent is not None:
         root = root.parent
@@ -190,43 +207,95 @@ def _walk_menu(menu: cli.argument.Command):
     return items
 
 
-def _cursor_pos():
-    if sys.platform == "win32":
-        old_stdin_mode = ctypes.wintypes.DWORD()
-        old_stdout_mode = ctypes.wintypes.DWORD()
+if sys.platform == "win32":
+
+    class _ConsoleScreenBufferInfo(ctypes.Structure):
+        """``CONSOLE_SCREEN_BUFFER_INFO`` structure from Windows Console API."""
+
+        _fields_ = [
+            ("dwSize", ctypes.wintypes._COORD),
+            ("dwCursorPosition", ctypes.wintypes._COORD),
+            ("wAttributes", ctypes.wintypes.WORD),
+            ("srWindow", ctypes.wintypes.SMALL_RECT),
+            ("dwMaximumWindowSize", ctypes.wintypes._COORD),
+        ]
+
+    def _cursor_pos():
+        """
+        Get the position of the cursor from Windows Console API.
+
+        :returns: column and row inside the console window, both counted from 1;
+            ``(1, 1)``, if stdout is not a console
+        """
+        # Ask the console, not the terminal: the answer to "\x1b[6n" comes
+        # through stdin and some terminals (e.g. the one in VS Code) never
+        # deliver it, unless ENABLE_VIRTUAL_TERMINAL_INPUT is set.
         kernel32 = ctypes.windll.kernel32
-        kernel32.GetConsoleMode(
-            kernel32.GetStdHandle(-10), ctypes.byref(old_stdin_mode)
+        stdout = kernel32.GetStdHandle(-11)
+
+        old_stdout_mode = ctypes.wintypes.DWORD()
+        if not kernel32.GetConsoleMode(stdout, ctypes.byref(old_stdout_mode)):
+            # not a console
+            return (1, 1)
+
+        # colors in the text still in the buffer must not move the cursor
+        kernel32.SetConsoleMode(stdout, 7)
+        try:
+            sys.stdout.flush()
+            info = _ConsoleScreenBufferInfo()
+            if not kernel32.GetConsoleScreenBufferInfo(stdout, ctypes.byref(info)):
+                return (1, 1)
+        finally:
+            kernel32.SetConsoleMode(stdout, old_stdout_mode)
+
+        return (
+            info.dwCursorPosition.X - info.srWindow.Left + 1,
+            info.dwCursorPosition.Y - info.srWindow.Top + 1,
         )
-        kernel32.SetConsoleMode(kernel32.GetStdHandle(-10), 0)
-        kernel32.GetConsoleMode(
-            kernel32.GetStdHandle(-11), ctypes.byref(old_stdout_mode)
-        )
-        kernel32.SetConsoleMode(kernel32.GetStdHandle(-11), 7)
-    else:
+
+else:
+
+    def _cursor_pos():
+        """
+        Get the position of the cursor by sending the ``ESC[6n`` query to the
+        terminal and reading the answer from stdin.
+
+        :returns: column and row, both counted from 1; ``(1, 1)``, if either stdin
+            or stdout is not a terminal, or the answer is not recognized
+        """
+        if not sys.stdin.isatty() or not sys.stdout.isatty():
+            # nobody to ask, or nobody to answer
+            return (1, 1)
+
         old_stdin_mode = termios.tcgetattr(sys.stdin)
         _ = termios.tcgetattr(sys.stdin)
         _[3] = _[3] & ~(termios.ECHO | termios.ICANON)
         termios.tcsetattr(sys.stdin, termios.TCSAFLUSH, _)
-    try:
-        _ = ""
-        sys.stdout.write("\x1b[6n")
-        sys.stdout.flush()
-        while not (_ := _ + sys.stdin.read(1)).endswith("R"):
-            pass
-        res = re.match(r".*\[(?P<y>\d*);(?P<x>\d*)R", _)
-    finally:
-        if sys.platform == "win32":
-            kernel32.SetConsoleMode(kernel32.GetStdHandle(-10), old_stdin_mode)
-            kernel32.SetConsoleMode(kernel32.GetStdHandle(-11), old_stdout_mode)
-        else:
+        try:
+            _ = ""
+            sys.stdout.write("\x1b[6n")
+            sys.stdout.flush()
+            while not _.endswith("R"):
+                char = sys.stdin.read(1)
+                if not char:
+                    break
+                _ += char
+            res = re.match(r".*\[(?P<y>\d*);(?P<x>\d*)R", _)
+        finally:
             termios.tcsetattr(sys.stdin, termios.TCSAFLUSH, old_stdin_mode)
-    if res:
-        return (int(res.group("x")), int(res.group("y")))
-    return (1, 1)
+        if res:
+            return (int(res.group("x")), int(res.group("y")))
+        return (1, 1)
 
 
 def _write_console_para(text: Iterable[str]):
+    """
+    Print paragraphs wrapped to the width of the terminal. The text starts at
+    the current position of the cursor and the following lines are indented to
+    the same column, but no further than half of the terminal width.
+
+    :param text: paragraphs to print; any whitespace in them separates words
+    """
     term_width = shutil.get_terminal_size().columns
     margin = min(_cursor_pos()[0], term_width // 2) - 1
     width = term_width - 1
@@ -275,6 +344,13 @@ def _write_console_para(text: Iterable[str]):
 
 
 def _load_flow_data(rt: env.Runtime):
+    """
+    Load the project matrix from ``.flow/matrix.yml``.
+
+    :param rt: runtime of the command; with ``no_coverage`` set, the
+        ``coverage`` key is removed from the configurations
+    :returns: list of configurations and list of the matrix keys
+    """
     paths = [os.path.join(".flow", "matrix.yml")]
     m, keys = matrix.load_matrix(*paths)
 
