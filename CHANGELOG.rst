@@ -4,6 +4,14 @@ Changelog
 
 All notable changes to this project will be documented in this file.
 
+`0.41.5 <https://github.com/mzdun/proj-flow/compare/v0.41.4...v0.41.5>`_ (2026-12-28)
+=====================================================================================
+
+Bug Fixes
+---------
+
+- **list**: do not wait for the terminal to report the cursor (`3ea74a0 <https://github.com/mzdun/proj-flow/commit/3ea74a03077f8424f1eb476756abdea886e2c7b8>`_)
+
 `0.41.4 <https://github.com/mzdun/proj-flow/compare/v0.41.3...v0.41.4>`_ (2026-12-28)
 =====================================================================================
 
