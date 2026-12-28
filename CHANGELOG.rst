@@ -4,6 +4,15 @@ Changelog
 
 All notable changes to this project will be documented in this file.
 
+`0.41.4 <https://github.com/mzdun/proj-flow/compare/v0.41.3...v0.41.4>`_ (2026-12-28)
+=====================================================================================
+
+Bug Fixes
+---------
+
+- **github**: do not force-push releases by default (`3dc8c73 <https://github.com/mzdun/proj-flow/commit/3dc8c73eac163af714b6b73c85c1263a648865f0>`_)
+- **github**: undo local release when push fails (`0d1afbd <https://github.com/mzdun/proj-flow/commit/0d1afbdcafc015a50a85b998c20ab73b48285dfd>`_)
+
 `0.41.3 <https://github.com/mzdun/proj-flow/compare/v0.41.2...v0.41.3>`_ (2026-12-27)
 =====================================================================================
 
