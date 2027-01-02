@@ -4,6 +4,22 @@ Changelog
 
 All notable changes to this project will be documented in this file.
 
+`0.43.1 <https://github.com/mzdun/proj-flow/compare/v0.43.0...v0.43.1>`_ (2027-01-02)
+=====================================================================================
+
+Bug Fixes
+---------
+
+- **template**: use the system compilers on Ubuntu 26.04 (`9c07c59 <https://github.com/mzdun/proj-flow/commit/9c07c5985f3ec9acecda07bf2a62bb7c02cc8349>`_)
+- **template**: use Visual Studio 2026 (`e8dfa5b <https://github.com/mzdun/proj-flow/commit/e8dfa5b066683ab2b3b7558fc52efdd9e57ba98e>`_)
+- **template**: link with the address sanitizer on VS 2026 (`7e640a5 <https://github.com/mzdun/proj-flow/commit/7e640a576f254e6bc2fb98d4091d7b2e84baa067>`_)
+
+Documentation
+-------------
+
+- plan updating super-linter (`4977b03 <https://github.com/mzdun/proj-flow/commit/4977b032e87102e0ec91a7106f76b01ce3136bc3>`_)
+- plan back-porting the environment from cov (`124f165 <https://github.com/mzdun/proj-flow/commit/124f165b727dcd685bcfd9c75e4a13a443ac87c8>`_)
+
 `0.43.0 <https://github.com/mzdun/proj-flow/compare/v0.42.0...v0.43.0>`_ (2027-01-02)
 =====================================================================================
 

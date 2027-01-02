@@ -42,7 +42,7 @@ body:
     label: Version
     description: Which version of Project Flow was used?
     options:
-      - Current (v0.43.0)
+      - Current (v0.43.1)
       - Previous (v0.42.0)
       - Older, than v0.42.0
   validations:
