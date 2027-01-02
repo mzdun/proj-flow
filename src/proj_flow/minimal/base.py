@@ -22,13 +22,18 @@ class GitInit(api.init.InitStep):
         return sys.maxsize
 
     def platform_dependencies(self):
-        return ["git"]
+        return ["git>=2.29"]  # git init --object-format
 
     def postprocess(self, rt: api.env.Runtime, context: dict) -> None:
         def git(*args):
             rt.cmd("git", *args)
 
-        git("init")
+        object_format = path_get(context, "GIT.OBJECT_FORMAT", "default")
+        if object_format == "default":
+            # let git choose, e.g. from init.defaultObjectFormat
+            git("init")
+        else:
+            git("init", f"--object-format={object_format}")
         git("add", ".")
 
         executables: List[str] = []
@@ -50,6 +55,13 @@ class GitInit(api.init.InitStep):
 
 
 api.init.register_init_step(GitInit())
+api.ctx.register_common_init_setting(
+    api.ctx.Setting(
+        "GIT.OBJECT_FORMAT",
+        "Object format of the Git repository",
+        ["default", "sha1", "sha256"],
+    ),
+)
 api.ctx.register_common_switch(
     "with.conventional-commits", "Use Conventional Commits (adds COMMITS.md)", True
 )
