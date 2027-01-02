@@ -123,7 +123,7 @@ an existing one:
 
    .. code-block:: yaml
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           fetch-tags: true
