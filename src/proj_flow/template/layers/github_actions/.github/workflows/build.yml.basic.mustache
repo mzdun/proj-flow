@@ -86,7 +86,8 @@ jobs:
         uses: proj-flow-actions/setup-ubuntu@v1
         with:
           compiler: ${{ matrix.compiler }}
-          gcc-ppa: ${{ matrix.needs_gcc_ppa || false }}
+          gcc-ppa: ${{ matrix.needs_ppa || false }}
+          clang-apt: ${{ matrix.needs_ppa || false }}
           gcc-version: "14"
 
       - name: Setup Conan
