@@ -261,8 +261,22 @@ nothing.
 ``postproc``
 ------------
 
-An object resembling fragment of flow matrix, but only excludes are being
-read in current version.
+An object resembling fragment of flow matrix, applied after the LTS platforms
+are exploded.
+
+``postproc.include``
+--------------------
+
+A list of partial configurations. Each configuration matching the keys it
+already has gets the remaining ones. Used in new projects to mark the systems,
+which need their compilers installed from outside of the Ubuntu repositories:
+
+.. code-block:: yaml
+
+    postproc:
+      include:
+        - { github_os: ubuntu-22.04, needs_ppa: true }
+        - { github_os: ubuntu-24.04, needs_ppa: true }
 
 ``postproc.exclude``
 --------------------
