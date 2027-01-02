@@ -73,7 +73,7 @@ jobs:
         uses: proj-flow-actions/bootstrap@v1
         with:
           python-version: "<%PYTHON_VERSION%>"
-          cmake-version: "^4.2.0"
+          cmake-version: "^<%CMAKE_VERSION%>.0"
 
       - name: Setup Windows
         if: ${{ matrix.windows }}

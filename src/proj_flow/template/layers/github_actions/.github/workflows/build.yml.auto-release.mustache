@@ -102,6 +102,7 @@ jobs:
         uses: proj-flow-actions/bootstrap@v1
         with:
           python-version: "<%PYTHON_VERSION%>"
+          cmake-version: "^<%CMAKE_VERSION%>.0"
           cache-prefix: flow-${{ runner.os }}-${{ runner.arch }}-<%PYTHON_VERSION%>
 
       - name: Setup Windows
