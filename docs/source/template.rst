@@ -101,6 +101,16 @@ value itself if is is a scalar.
 |                         |                                                    |
 |                         | `(see note)`                                       |
 +-------------------------+----------------------------------------------------+
+| ``GIT.OBJECT_FORMAT``   | Object format of the Git repository                |
+|                         |                                                    |
+|                         | *one of*                                           |
+|                         |                                                    |
+|                         | - ``default``                                      |
+|                         | - ``sha1``                                         |
+|                         | - ``sha256``                                       |
+|                         |                                                    |
+|                         | `(see note)`                                       |
++-------------------------+----------------------------------------------------+
 
 .. note::
 
@@ -114,6 +124,14 @@ value itself if is is a scalar.
 
     The ``INCLUDEDIR`` context default value is ``"include"``, but after
     the interactive phase it is amended to ``"{INCLUDEDIR}/{INCLUDE_PREFIX}"``.
+
+.. note::
+
+    With ``GIT.OBJECT_FORMAT`` set to ``default``, the format is chosen by Git:
+    SHA-1, unless configured otherwise, e.g. with ``init.defaultObjectFormat``
+    or ``GIT_DEFAULT_HASH``. Any other value is passed to ``git init`` as the
+    ``--object-format`` argument. Before choosing ``sha256``, check that the
+    service hosting the repository supports it.
 
 .. note::
 
