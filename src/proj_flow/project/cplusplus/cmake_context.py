@@ -9,7 +9,7 @@ initialization context.
 import uuid
 
 from proj_flow import api, project
-from proj_flow.base.__cmake_version__ import CMAKE_VERSION
+from proj_flow.base.__cmake_version__ import TEMPLATE_CMAKE_VERSION
 from proj_flow.project import data
 from proj_flow.project.cplusplus import project
 
@@ -26,7 +26,7 @@ project.cxx.register_init_setting(
 )
 project.cxx.register_init_setting(
     api.ctx.Setting("cmake", fix="{PROJECT.TYPE$map:cmake}"),
-    api.ctx.Setting("CMAKE_VERSION", value=CMAKE_VERSION),
+    api.ctx.Setting("CMAKE_VERSION", value=TEMPLATE_CMAKE_VERSION),
     api.ctx.Setting("PROJECT.WIX.UPGRADE_GUID", value=lambda: str(uuid.uuid4())),
     # library package for the Pitchfork layout: libs/{LIB_NAME}/...
     api.ctx.Setting("LIB_NAME", fix="lib{PROJECT.NAME}"),
