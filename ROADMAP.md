@@ -14,6 +14,9 @@
       repo: `actions/*@v7` (`download-artifact@v8`); needed by SHA-256 repositories
 - [ ] Update `super-linter` in the template from v5 to v8.5.0, with the settings and
       permissions taken from `mzdun/cov`
+- [ ] Back-port the modernized environment from `mzdun/cov` to the template: go through the
+      differences in `.github/workflows`, `.flow` and CMake files, e.g. newer GCC, Clang,
+      CMake, Python and clang-format, with the versions kept in one place in `build.yml`
 - [ ] GitHub bootstrap action
 - [ ] Tests
 - [ ] `proj-flow init <lang> --update`
