@@ -4,6 +4,14 @@ Changelog
 
 All notable changes to this project will be documented in this file.
 
+`0.42.0 <https://github.com/mzdun/proj-flow/compare/v0.41.5...v0.42.0>`_ (2027-01-02)
+=====================================================================================
+
+New Features
+------------
+
+- **init**: ask for the object format of the git repository (`c4abfe0 <https://github.com/mzdun/proj-flow/commit/c4abfe0fd70fd35fc358dfd1d3801fa3d280ca31>`_)
+
 `0.41.5 <https://github.com/mzdun/proj-flow/compare/v0.41.4...v0.41.5>`_ (2026-12-28)
 =====================================================================================
 
