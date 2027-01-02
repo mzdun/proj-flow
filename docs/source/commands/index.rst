@@ -64,6 +64,7 @@ See also
    github-matrix
    github-release
    github-publish
+   github-repo-init
    system
    list
    tests

@@ -6,6 +6,6 @@ The **proj_flow.ext.github** provides GitHub support through CLI and GitHub
 hosting plugin.
 """
 
-from . import cli, hosting, switches
+from . import cli, hosting, repo_init, switches
 
-__all__ = ["cli", "hosting", "switches"]
+__all__ = ["cli", "hosting", "repo_init", "switches"]
