@@ -19,13 +19,12 @@ from yaml import load, safe_load
 
 from proj_flow.api.arg import Argument, command
 from proj_flow.api.env import Runtime
+from proj_flow.base import super_linter
 
 try:
     from yaml import CLoader as Loader
 except ImportError:
     from yaml import Loader
-
-IMAGES = ["github/super-linter", "super-linter/super-linter"]
 
 #: Super-linter settings, which only make sense inside GitHub Actions: they
 #: report to the GitHub API, write to the job summary or point to a GitHub
@@ -190,16 +189,10 @@ def _download_docker_image_id(
     session: requests_cache.CachedSession,
     verbose: bool,
 ):
-    image_name: str | None = None
-    image_prefix = ""
-    for image in IMAGES:
-        image_prefix = f"{image}/"
-        if action == image or action.startswith(image_prefix):
-            image_name = image
-            break
-
+    image_name = super_linter.find_image(action)
     if not image_name:
         return None
+    image_prefix = f"{image_name}/"
 
     repo = f"https://raw.githubusercontent.com/{image_name}"
     refs = f"refs/tags/{version}" if version else "refs/heads/main"
