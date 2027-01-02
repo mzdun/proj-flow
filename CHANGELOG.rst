@@ -4,6 +4,21 @@ Changelog
 
 All notable changes to this project will be documented in this file.
 
+`0.43.0 <https://github.com/mzdun/proj-flow/compare/v0.42.0...v0.43.0>`_ (2027-01-02)
+=====================================================================================
+
+New Features
+------------
+
+- **github**: add repo-init command (`49e35e0 <https://github.com/mzdun/proj-flow/commit/49e35e0c2708e0cdf80833bc4cb30ac67ba4fa4a>`_)
+- **github**: set up the release key in repo-init (`ca9352a <https://github.com/mzdun/proj-flow/commit/ca9352af7481a3b2db894f43c8c86d467a90aa94>`_)
+- **template**: release to a protected branch (`448da88 <https://github.com/mzdun/proj-flow/commit/448da884d49509bb8a36e66140443fb6e6002d39>`_)
+
+Documentation
+-------------
+
+- plan updating the GitHub actions (`69c0baf <https://github.com/mzdun/proj-flow/commit/69c0baf5a409c9c448487e907736c4cc3d775a53>`_)
+
 `0.42.0 <https://github.com/mzdun/proj-flow/compare/v0.41.5...v0.42.0>`_ (2027-01-02)
 =====================================================================================
 
