@@ -10,9 +10,10 @@
   2. Previous (vX.Y-1.Z)
   3. Older, than vX.Y-1.Z
 - [ ] New GitHub YAMLs in template
-- [ ] Move the GitHub actions to current major versions, both in the template and in this
-      repo: `actions/*@v7` (`download-artifact@v8`), refresh `super-linter`; needed by
-      SHA-256 repositories
+- [x] Move the GitHub actions to current major versions, both in the template and in this
+      repo: `actions/*@v7` (`download-artifact@v8`); needed by SHA-256 repositories
+- [ ] Update `super-linter` in the template from v5 to v8.5.0, with the settings and
+      permissions taken from `mzdun/cov`
 - [ ] GitHub bootstrap action
 - [ ] Tests
 - [ ] `proj-flow init <lang> --update`
