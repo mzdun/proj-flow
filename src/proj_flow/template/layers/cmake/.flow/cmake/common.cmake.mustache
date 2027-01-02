@@ -59,8 +59,8 @@ if (MSVC)
   if ({{NAME_PREFIX}}_SANITIZE)
     list(APPEND {{NAME_PREFIX}}_ADDITIONAL_COMPILE_FLAGS
       /fsanitize=address
-      /D_DISABLE_VECTOR_ANNOTATION
-      /D_DISABLE_STRING_ANNOTATION
+      # the packages from Conan are built without them
+      /D_DISABLE_STL_ANNOTATION
     )
   endif()
 {{/with.sanitizer.address}}
