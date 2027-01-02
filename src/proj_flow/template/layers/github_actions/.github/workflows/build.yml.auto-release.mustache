@@ -13,6 +13,9 @@ env:
 jobs:
   M:
     name: Prepare builds
+    # Unlike GITHUB_TOKEN, the deploy key starts this workflow again, when it
+    # pushes the release commit.
+    if: "${{ !startsWith(github.event.head_commit.message, 'chore: release ') }}"
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -27,6 +30,9 @@ jobs:
         with:
           fetch-depth: 0
           fetch-tags: true
+          # a deploy key can bypass the branch rules; without the secret,
+          # GITHUB_TOKEN is used
+          ssh-key: ${{ secrets.RELEASE_DEPLOY_KEY }}
 
       - name: Bootstrap proj-flow
         if: ${{ fromJson(env.RELEASE) }}
@@ -189,6 +195,23 @@ jobs:
           name: Test Results
           pattern: _tests-*
           delete-merged: true
+
+  # The single check to require in the branch rules: the build job names
+  # come from the matrix, and a job skipped after a failed dependency would
+  # count as passing.
+  checks:
+    name: All builds passed
+    # M is only skipped for release commits, which are already built
+    if: ${{ always() && needs.M.result != 'skipped' }}
+    needs: [M, build]
+    runs-on: ubuntu-latest
+    # only reads the results of the needed jobs
+    permissions: {}
+
+    steps:
+      - name: Check build results
+        if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped') }}
+        run: exit 1
 
   publish:
     name: Upload packages
