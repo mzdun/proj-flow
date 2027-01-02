@@ -15,6 +15,11 @@ import yaml
 
 from proj_flow.base import super_linter
 
+#: Name of the secret with the private deploy key used for pushing releases.
+RELEASE_KEY = "RELEASE_DEPLOY_KEY"
+
+_RELEASE_COMMAND = re.compile(r"\bgithub\s+release\b")
+_RELEASE_KEY_REF = re.compile(rf"\bsecrets\.{RELEASE_KEY}\b")
 _GATE_NAME = re.compile(r"all\b.*\bpassed", re.IGNORECASE)
 
 
@@ -27,29 +32,50 @@ class RequiredChecks(NamedTuple):
     warnings: List[str]
 
 
+class Releases(NamedTuple):
+    """Result of looking for the jobs making releases."""
+
+    #: Some of the jobs call ``github release``.
+    made: bool
+    #: Some of the jobs check out with the key from :data:`RELEASE_KEY`.
+    use_key: bool
+
+
 def _as_list(value: Any) -> list:
+    """Unify YAML values, which can be either a single item, or a list."""
     if value is None:
         return []
     return value if isinstance(value, list) else [value]
 
 
 def _load(path: Path) -> dict:
+    """Read a workflow; anything but a YAML mapping is taken as an empty one."""
     with path.open(encoding="UTF-8") as f:
         data = yaml.safe_load(f)
     return data if isinstance(data, dict) else {}
 
 
+def _workflow_files(workflows: Path) -> List[Path]:
+    """List the workflow files, in a stable order."""
+    return [
+        path for path in sorted(workflows.glob("*")) if path.suffix in [".yml", ".yaml"]
+    ]
+
+
 def _jobs(workflow: dict) -> Dict[str, dict]:
+    """Get well-formed jobs of a workflow."""
     jobs = workflow.get("jobs") or {}
     return {id: job for id, job in jobs.items() if isinstance(job, dict)}
 
 
 def _has_matrix(job: dict):
+    """Check, if the job is started once for each item of a matrix."""
     strategy = job.get("strategy")
     return isinstance(strategy, dict) and "matrix" in strategy
 
 
 def _runs_on_every_pull_request(workflow: dict, branch: str) -> bool:
+    """Check, if no filter can stop the workflow from starting for a pull request."""
     # A required check, which is never started, blocks the pull request forever.
     # YAML 1.1 reads the bare `on` key as a boolean.
     triggers = workflow.get("on", workflow.get(True))
@@ -71,6 +97,7 @@ def _runs_on_every_pull_request(workflow: dict, branch: str) -> bool:
 
 
 def _find_gates(workflow: dict, warnings: List[str]) -> Iterator[Tuple[str, dict]]:
+    """Find the jobs summing up the results of the matrix jobs."""
     jobs = _jobs(workflow)
     matrix_jobs = {id for id, job in jobs.items() if _has_matrix(job)}
 
@@ -91,6 +118,7 @@ def _find_gates(workflow: dict, warnings: List[str]) -> Iterator[Tuple[str, dict
 
 
 def _find_linters(workflow: dict) -> Iterator[Tuple[str, dict]]:
+    """Find the jobs with a super-linter step."""
     for id, job in _jobs(workflow).items():
         for step in _as_list(job.get("steps")):
             action = str(step.get("uses", "")).split("@", 1)[0]
@@ -100,6 +128,7 @@ def _find_linters(workflow: dict) -> Iterator[Tuple[str, dict]]:
 
 
 def _check_name(id: str, job: dict) -> Optional[str]:
+    """Get the name of the status check, or ``None``, if it is not fixed."""
     # names of matrix jobs are only known, when the workflow runs
     name = str(job.get("name", id))
     return None if _has_matrix(job) or "${{" in name else name
@@ -123,10 +152,7 @@ def find_required_checks(workflows: Path, branch: str) -> RequiredChecks:
     names: List[str] = []
     warnings: List[str] = []
 
-    for path in sorted(workflows.glob("*")):
-        if path.suffix not in [".yml", ".yaml"]:
-            continue
-
+    for path in _workflow_files(workflows):
         workflow = _load(path)
         found: List[Tuple[str, dict]] = []
         if path.stem == "build":
@@ -149,3 +175,24 @@ def find_required_checks(workflows: Path, branch: str) -> RequiredChecks:
                 names.append(name)
 
     return RequiredChecks(names, warnings)
+
+
+def find_releases(workflows: Path) -> Releases:
+    """
+    Check, if the workflows make releases and if they push them with a deploy
+    key.
+
+    :param workflows: path of the ``.github/workflows`` directory
+    :returns: what was found in all the workflows together
+    """
+    made = False
+    use_key = False
+    for path in _workflow_files(workflows):
+        for job in _jobs(_load(path)).values():
+            for step in _as_list(job.get("steps")):
+                if _RELEASE_COMMAND.search(str(step.get("run", ""))):
+                    made = True
+                ssh_key = (step.get("with") or {}).get("ssh-key", "")
+                if _RELEASE_KEY_REF.search(str(ssh_key)):
+                    use_key = True
+    return Releases(made, use_key)

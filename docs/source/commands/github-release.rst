@@ -100,6 +100,9 @@ cannot be put on a bypass list of a ruleset. A deploy key can, so the release
 job should check out (and therefore push) with one. The tag and the branch
 are pushed atomically, so a rejected push leaves no stray tag behind.
 
+:ref:`command-github-repo-init` does all of this for new repositories. To set up
+an existing one:
+
 1. Create a key pair and register it with the repository; the private key is
    only needed as a secret, so remove both files afterwards:
 
@@ -115,7 +118,8 @@ are pushed atomically, so a rejected push leaves no stray tag behind.
    write access, so keep it the only one. Classic branch protection rules
    cannot exempt a deploy key; move the protection to a ruleset first.
 
-3. Check out with the key in the job running ``github release``:
+3. Check out with the key in the job running ``github release``. Workflows
+   created for projects with ``with.github.auto-release`` already do that:
 
    .. code-block:: yaml
 
@@ -129,3 +133,5 @@ are pushed atomically, so a rejected push leaves no stray tag behind.
 
 Unlike the ones made with ``GITHUB_TOKEN``, pushes made with a deploy key
 trigger other workflows, e.g. ones running on each push to the default branch.
+The workflow created for projects with ``with.github.auto-release`` skips its
+jobs for the release commits.

@@ -73,7 +73,21 @@ requests and the jobs found. Repository admins can bypass it.
    On GitHub Free, rulesets are only available in public repositories, so with
    ``--private`` the default branch may be left unprotected.
 
-.. note::
+Release key
+-----------
 
-   The ruleset also blocks releases pushed from a workflow, see
-   :ref:`github-release-protected-branch`.
+The ruleset also blocks releases pushed from a workflow, unless they are pushed
+with a deploy key (see :ref:`github-release-protected-branch`). If any workflow
+checks out with ``ssh-key: ${{ secrets.RELEASE_DEPLOY_KEY }}``, as the one
+created for projects with ``with.github.auto-release`` does, the command sets it
+up before the first push:
+
+- a new key pair is generated with ``ssh-keygen``, never reusing your own keys;
+- the public key is added to the repository as a deploy key with write access;
+- the private key is stored as the ``RELEASE_DEPLOY_KEY`` secret and its local
+  copy is removed;
+- deploy keys are added to the bypass list of the ruleset. This covers every
+  deploy key with write access, so keep it the only one.
+
+If a workflow calls ``github release`` without such key, the command only warns,
+that the releases will be rejected. An organization may forbid deploy keys.

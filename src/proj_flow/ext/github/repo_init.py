@@ -8,6 +8,7 @@ command, which creates and configures a GitHub repository for current project.
 
 import json
 import re
+import subprocess
 import tempfile
 import typing
 from pathlib import Path
@@ -16,7 +17,12 @@ from urllib.parse import urlparse
 import yaml
 
 from proj_flow.api import arg, env
-from proj_flow.ext.github.workflows import find_required_checks
+from proj_flow.base import cmd
+from proj_flow.ext.github.workflows import (
+    RELEASE_KEY,
+    find_releases,
+    find_required_checks,
+)
 
 REMOTE = "origin"
 RULESET_NAME = "main branch"
@@ -36,10 +42,11 @@ _GITHUB_ACTIONS_APP = 15368
 
 
 class _ApiError(Exception):
-    pass
+    """GitHub has refused a request."""
 
 
 def _error_text(stdout: str, stderr: str):
+    """Join the message printed by ``gh`` with the details from the response."""
     lines = [stderr.strip()]
     try:
         errors = json.loads(stdout).get("errors", [])
@@ -55,6 +62,7 @@ def _error_text(stdout: str, stderr: str):
 def _api(
     rt: env.Runtime, path: str, method: str = "GET", payload: typing.Any = None
 ) -> dict:
+    """Call GitHub REST API; with ``--dry-run``, calls with a payload are only printed."""
     call = ["gh", "api", "-H", "Accept: application/vnd.github+json"]
     call += ["--method", method, path]
 
@@ -76,11 +84,13 @@ def _api(
 
 
 def _git(rt: env.Runtime, *args: str):
+    """Get the output of a git query, or ``None``, if it has failed."""
     proc = rt.capture("git", *args)
     return proc.stdout.strip() if proc.returncode == 0 else None
 
 
 def _confirm(rt: env.Runtime, question: str, yes: bool):
+    """Ask a yes/no question, unless already answered with ``--yes``."""
     if yes or rt.dry_run:
         return True
     try:
@@ -91,27 +101,81 @@ def _confirm(rt: env.Runtime, question: str, yes: bool):
     return answer.strip().lower() in ["y", "yes"]
 
 
-def build_ruleset(checks: typing.List[str], github_com: bool = True) -> dict:
+def _set_secret(rt: env.Runtime, repo: str, name: str, value: bytes):
+    """Store a value as a GitHub Actions secret of the repository."""
+    # the value goes through stdin, as command lines are visible to others
+    call = ["gh", "secret", "set", name, "--repo", repo]
+    rt.print(*call)
+    if rt.dry_run:
+        return
+    proc = subprocess.run(call, input=value, capture_output=True)
+    if proc.returncode != 0:
+        raise _ApiError(proc.stderr.decode("UTF-8", errors="replace").strip())
+
+
+def _add_release_key(rt: env.Runtime, host: str, repo: str):
+    """
+    Create a key pair for the release workflow: the public key becomes a deploy
+    key with write access, the private one is only stored as a secret.
+    """
+    if cmd.which("ssh-keygen") is None:
+        raise _ApiError("ssh-keygen was not found")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        private = Path(tmp) / "release_key"
+        public = Path(tmp) / "release_key.pub"
+        comment = "release workflow"
+        rt.cmd(
+            *["ssh-keygen", "-q", "-t", "ed25519"],
+            *["-N", "", "-C", comment, "-f", str(private)],
+        )
+        key = "<public key>" if rt.dry_run else public.read_text("UTF-8").strip()
+        # With a secret, but without the deploy key, the checkout would fail; the
+        # other way around, the workflow falls back to GITHUB_TOKEN.
+        _api(
+            rt,
+            f"repos/{repo}/keys",
+            "POST",
+            {
+                "title": f"Release workflow ({RELEASE_KEY})",
+                "key": key,
+                "read_only": False,
+            },
+        )
+        value = b"" if rt.dry_run else private.read_bytes()
+        _set_secret(rt, f"{host}/{repo}", RELEASE_KEY, value)
+
+
+def build_ruleset(
+    checks: typing.List[str], github_com: bool = True, deploy_keys: bool = False
+) -> dict:
     """
     Build the definition of the ruleset protecting the default branch.
 
     :param checks: names of the required status checks
     :param github_com: the repository is on github.com, where the id of the
         GitHub Actions app is known, so only that app can report the checks
+    :param deploy_keys: let the deploy keys with write access bypass the rules
     :returns: payload for the GitHub REST API
     """
+    bypass: typing.List[dict] = [
+        {
+            "actor_id": _REPO_ADMIN_ROLE,
+            "actor_type": "RepositoryRole",
+            "bypass_mode": "always",
+        }
+    ]
+    if deploy_keys:
+        bypass.append(
+            {"actor_id": None, "actor_type": "DeployKey", "bypass_mode": "always"}
+        )
+
     app = {"integration_id": _GITHUB_ACTIONS_APP} if github_com else {}
     return {
         "name": RULESET_NAME,
         "target": "branch",
         "enforcement": "active",
-        "bypass_actors": [
-            {
-                "actor_id": _REPO_ADMIN_ROLE,
-                "actor_type": "RepositoryRole",
-                "bypass_mode": "always",
-            }
-        ],
+        "bypass_actors": bypass,
         "conditions": {"ref_name": {"include": ["~DEFAULT_BRANCH"], "exclude": []}},
         "rules": [
             {"type": "deletion"},
@@ -195,7 +259,9 @@ def repo_init(
         rt.fatal(f"`{repo}` is not a valid name of a GitHub repository.")
 
     try:
-        checks = find_required_checks(Path(root) / ".github" / "workflows", branch)
+        workflows = Path(root) / ".github" / "workflows"
+        checks = find_required_checks(workflows, branch)
+        releases = find_releases(workflows)
     except yaml.YAMLError as err:
         rt.fatal(f"Cannot read the workflows: {err}")
 
@@ -241,6 +307,17 @@ def repo_init(
         failed.append(step)
         rt.message(f"Failed to {step}", str(details), level=env.Msg.ALWAYS)
 
+    # The first push may already start a release, so the key goes before it.
+    has_release_key = False
+    if releases.use_key:
+        try:
+            _add_release_key(rt, host, f"{owner}/{repo}")
+            has_release_key = True
+        except env.StepFailed:
+            problem("create the release key")
+        except _ApiError as err:
+            problem("add the release key:", err)
+
     ssh = _git_protocol(rt, host) == "ssh"
     remote_url = created.get(
         "ssh_url" if ssh else "clone_url",
@@ -276,9 +353,19 @@ def repo_init(
         rt.message("Warning:", warning, level=env.Msg.ALWAYS)
 
     if checks.names:
+        if releases.made and not has_release_key:
+            rt.message(
+                f"Warning: releases pushed from a workflow to `{branch}` will be "
+                f"rejected, as there is no {RELEASE_KEY}",
+                level=env.Msg.ALWAYS,
+            )
         rt.message("Required checks:", ", ".join(checks.names), level=env.Msg.STATUS)
         try:
-            ruleset = build_ruleset(checks.names, github_com=host == "github.com")
+            ruleset = build_ruleset(
+                checks.names,
+                github_com=host == "github.com",
+                deploy_keys=has_release_key,
+            )
             _api(rt, f"repos/{owner}/{repo}/rulesets", "POST", ruleset)
         except _ApiError as err:
             problem(f"protect `{branch}`:", err)
@@ -294,5 +381,6 @@ def repo_init(
 
 
 def _git_protocol(rt: env.Runtime, host: str):
+    """Get the protocol ``gh`` is set to use for git remotes: ``ssh`` or ``https``."""
     proc = rt.capture("gh", "config", "get", "git_protocol", "--host", host)
     return proc.stdout.strip()
