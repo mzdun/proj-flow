@@ -1,13 +1,16 @@
 """Tests for ``proj-flow github repo-init``."""
 
 import json
+import subprocess
 from pathlib import Path
 
+import chevron
 import pytest
 from fakes import FakeRuntime
 
 from proj_flow.ext.github import repo_init
-from proj_flow.ext.github.workflows import find_required_checks
+from proj_flow.api import ctx
+from proj_flow.ext.github.workflows import find_releases, find_required_checks
 
 GATE = """
 on: {trigger}
@@ -103,6 +106,20 @@ def test_no_workflows(tmp_path):
     assert find_required_checks(tmp_path / "missing", "main") == ([], [])
 
 
+@pytest.mark.parametrize(
+    "variant, releases", [("basic", (False, False)), ("auto-release", (True, True))]
+)
+def test_template_workflows(tmp_path, variant, releases):
+    source = (
+        Path(ctx.package_root)
+        / "template/layers/github_actions/.github/workflows"
+        / f"build.yml.{variant}.mustache"
+    )
+    write(tmp_path, build=chevron.render(source.read_text(encoding="UTF-8"), {}))
+    assert find_required_checks(tmp_path, "main") == (["All builds passed"], [])
+    assert find_releases(tmp_path) == releases
+
+
 class GhRuntime(FakeRuntime):
     """Keeps the payloads, which are removed after each call."""
 
@@ -117,6 +134,14 @@ class GhRuntime(FakeRuntime):
         self.respond("gh", "config", stdout="ssh\n")
         self.user = {"login": "me", "html_url": "https://github.com/me"}
         self.accounts: dict[str, dict] = {}
+
+    def cmd(self, *args: str):
+        super().cmd(*args)
+        if args[0] == "ssh-keygen" and not self.dry_run:
+            path = Path(args[args.index("-f") + 1])
+            path.write_bytes(b"PRIVATE\n")
+            path.with_suffix(".pub").write_text("ssh-ed25519 PUBLIC\n")
+            self.key_path = path
 
     def capture(self, *args: str, silent=False):
         result = super().capture(*args, silent=silent)
@@ -205,6 +230,100 @@ def test_enterprise_host(project):
     assert rules[-1]["parameters"]["required_status_checks"] == [
         {"context": "All builds passed"}
     ]
+
+
+RELEASE = """
+on: push
+jobs:
+  release:
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ssh-key: {key}
+      - run: ./flow github release
+"""
+KEYS = ("POST", "repos/me/project/keys")
+
+
+@pytest.fixture
+def secrets(monkeypatch):
+    calls = []
+    result = subprocess.CompletedProcess([], 0, b"", b"")
+
+    def run_gh(args, input, **_):
+        calls.append((args, input))
+        return result
+
+    monkeypatch.setattr(repo_init.subprocess, "run", run_gh)
+    monkeypatch.setattr(repo_init.cmd, "which", lambda name: name)
+    return calls, result
+
+
+def add_release(project, key="${{ secrets.RELEASE_DEPLOY_KEY }}"):
+    write(project / ".github" / "workflows", release=RELEASE.format(key=key))
+
+
+def bypass(rt):
+    return [actor["actor_type"] for actor in rt.payloads[PROTECT]["bypass_actors"]]
+
+
+def test_release_key(project, secrets):
+    add_release(project)
+    rt = GhRuntime(project)
+    assert run(rt) == 0
+
+    assert list(rt.payloads) == [CREATE, KEYS, CONFIGURE, PROTECT]
+    assert rt.payloads[KEYS] == {
+        "title": "Release workflow (RELEASE_DEPLOY_KEY)",
+        "key": "ssh-ed25519 PUBLIC",
+        "read_only": False,
+    }
+    repo = "github.com/me/project"
+    args = ["gh", "secret", "set", "RELEASE_DEPLOY_KEY", "--repo", repo]
+    assert secrets[0] == [(args, b"PRIVATE\n")]
+    assert bypass(rt) == ["RepositoryRole", "DeployKey"]
+    # the first push may start a release
+    assert [call[0] for call in rt.calls] == ["ssh-keygen", "git", "git"]
+    assert not rt.key_path.exists()
+
+
+def test_release_without_key_warns(project, secrets):
+    add_release(project, key="")
+    rt = GhRuntime(project)
+    assert run(rt) == 0
+    assert secrets[0] == []
+    assert KEYS not in rt.payloads
+    assert bypass(rt) == ["RepositoryRole"]
+    assert any("will be rejected" in message for message in rt.messages)
+
+
+def test_forbidden_deploy_keys(project, secrets):
+    add_release(project)
+    rt = GhRuntime(project)
+    rt.api_errors[KEYS[1]] = "Deploy keys are disabled"
+    assert run(rt) == 1
+    assert secrets[0] == []
+    assert PUSH in rt.calls
+    assert bypass(rt) == ["RepositoryRole"]
+    assert any("Deploy keys are disabled" in message for message in rt.messages)
+
+
+def test_failed_secret(project, secrets):
+    add_release(project)
+    secrets[1].returncode = 1
+    secrets[1].stderr = b"no secrets"
+    rt = GhRuntime(project)
+    assert run(rt) == 1
+    assert bypass(rt) == ["RepositoryRole"]
+    assert any("no secrets" in message for message in rt.messages)
+
+
+def test_release_key_dry_run(project, secrets):
+    add_release(project)
+    rt = GhRuntime(project, dry_run=True)
+    assert run(rt) == 0
+    assert secrets[0] == []
+    assert rt.payloads == {}
 
 
 def test_organization(project):
