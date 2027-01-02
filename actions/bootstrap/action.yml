@@ -29,18 +29,18 @@ runs:
   using: composite
   steps:
     - name: Checkout
-      uses: actions/checkout@v5
+      uses: actions/checkout@v7
       if: ${{ inputs.checkout }}
       with:
         submodules: ${{ inputs.submodules }}
 
     - name: Python ${{ inputs.python-version }}
-      uses: actions/setup-python@v6
+      uses: actions/setup-python@v7
       with:
         python-version: ${{ inputs.python-version }}
 
     - name: Virtual env cache
-      uses: actions/cache@v5
+      uses: actions/cache@v6
       id: cache
       with:
         path: .venv
